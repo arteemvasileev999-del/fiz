@@ -1,0 +1,1355 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Физика ЕГЭ — Онлайн-тренажёр ФИПИ</title>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+<style>
+  :root {
+    --bg: #f8fafc;
+    --fg: #1e293b;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #f59e0b;
+    --muted: #64748b;
+    --shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
+    --font-size-base: 16px;
+    --line-height-base: 1.6;
+    --font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+  }
+  [data-theme="dark"] {
+    --bg: #0f172a; --fg: #f1f5f9; --card: #1e293b;
+    --border: #334155; --accent: #60a5fa; --accent-hover: #3b82f6; --muted: #94a3b8;
+  }
+  [data-theme="green"] {
+    --bg: #dcfce7; --fg: #14532d; --card: #ffffff;
+    --border: #86efac; --accent: #16a34a;
+  }
+  [data-theme="pink"] {
+    --bg: #fce7f3; --fg: #831843; --card: #ffffff;
+    --border: #f9a8d4; --accent: #db2777;
+  }
+  [data-theme="red"] {
+    --bg: #fee2e2; --fg: #7f1d1d; --card: #ffffff;
+    --border: #fca5a5; --accent: #dc2626;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-family-base);
+    font-size: var(--font-size-base);
+    line-height: var(--line-height-base);
+    background: var(--bg);
+    color: var(--fg);
+    min-height: 100vh;
+    transition: background .3s, color .3s;
+  }
+  #loginScreen {
+    display: flex; align-items: center; justify-content: center;
+    min-height: 100vh; padding: 20px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  }
+  .login-box {
+    background: var(--card); padding: 40px; border-radius: 16px;
+    box-shadow: var(--shadow-lg); width: 100%; max-width: 400px;
+  }
+  .login-box h1 { margin-bottom: 8px; text-align: center; font-size: 1.75em; }
+  .login-box .sub { text-align: center; color: var(--muted); margin-bottom: 24px; font-size: 0.875em; }
+  .login-box label { display: block; margin-top: 12px; margin-bottom: 4px; font-weight: 600; font-size: 0.875em; }
+  .login-box input {
+    width: 100%; padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--fg);
+    font-size: 1em; font-family: inherit;
+  }
+  .login-box input:focus { outline: none; border-color: var(--accent); }
+  .login-box button {
+    width: 100%; padding: 14px; margin-top: 20px;
+    background: var(--accent); color: white; border: none;
+    border-radius: 8px; font-size: 1em; font-weight: 600;
+    cursor: pointer; font-family: inherit;
+  }
+  .login-error {
+    color: var(--danger); margin-top: 12px; text-align: center;
+    min-height: 20px; font-weight: 600; font-size: 0.875em;
+  }
+  #app { display: none; min-height: 100vh; flex-direction: column; }
+  header {
+    background: var(--card); border-bottom: 1px solid var(--border);
+    padding: 14px 20px; display: flex; align-items: center;
+    justify-content: space-between; flex-wrap: wrap; gap: 12px;
+    position: sticky; top: 0; z-index: 10; box-shadow: var(--shadow);
+  }
+  .header-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .header-left strong { font-size: 1.125em; }
+  #userName { color: var(--muted); font-size: 0.875em; }
+  #adminBadge {
+    background: var(--warning); color: white; padding: 3px 10px;
+    border-radius: 12px; font-size: 0.6875em; font-weight: 700;
+  }
+  #syncStatus {
+    font-size: 0.75em; color: var(--muted); padding: 4px 10px;
+    border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
+  }
+  #syncStatus.online { color: var(--success); border-color: var(--success); }
+  #syncStatus.offline { color: var(--danger); border-color: var(--danger); }
+  .timer-group { display: flex; align-items: center; gap: 10px; }
+  .timer {
+    font-family: 'SF Mono', Monaco, 'Consolas', monospace;
+    font-size: 1.375em; font-weight: 700; padding: 8px 14px;
+    background: var(--bg); border-radius: 8px;
+    border: 1px solid var(--border); min-width: 110px; text-align: center;
+  }
+  .timer.paused { opacity: 0.5; text-decoration: line-through; color: var(--muted); }
+  .timer-btn {
+    padding: 8px 16px; font-size: 1em; border: none;
+    border-radius: 8px; cursor: pointer; background: var(--success);
+    color: white; font-weight: 700; min-width: 50px; font-family: inherit;
+  }
+  .timer-btn.paused { background: var(--danger); }
+  .timer-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  header button {
+    padding: 8px 14px; background: var(--accent); color: white;
+    border: none; border-radius: 8px; cursor: pointer;
+    font-size: 0.875em; font-weight: 500;
+    position: relative; font-family: inherit;
+  }
+  header button.secondary {
+    background: var(--card); color: var(--fg); border: 1px solid var(--border);
+  }
+  .notification-badge {
+    position: absolute; top: -6px; right: -6px;
+    background: var(--danger); color: white; border-radius: 50%;
+    width: 22px; height: 22px; font-size: 0.6875em;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 700; border: 2px solid var(--card);
+  }
+  main { padding: 24px 20px; max-width: 1200px; margin: 0 auto; flex: 1; }
+  h2 { font-size: 1.5em; margin-bottom: 20px; font-weight: 700; }
+  h3 { font-size: 1.125em; font-weight: 600; }
+  .section-list {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px; margin-bottom: 24px;
+  }
+  .section-card {
+    background: var(--card); padding: 20px; border-radius: 12px;
+    border: 1px solid var(--border); cursor: pointer; box-shadow: var(--shadow);
+  }
+  .section-card:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .section-card h3 { margin-bottom: 8px; }
+  .section-card .count { font-size: 0.8125em; color: var(--muted); }
+  .task-card {
+    background: var(--card); padding: 24px; border-radius: 12px;
+    border: 1px solid var(--border); margin-bottom: 16px;
+    cursor: pointer; box-shadow: var(--shadow);
+  }
+  .task-card .meta {
+    font-size: 0.8125em; color: var(--muted); margin-bottom: 12px;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .task-card .question {
+    font-size: 1em; line-height: 1.7; margin-bottom: 16px; white-space: pre-wrap;
+  }
+  .task-image {
+    max-width: 100%; border-radius: 10px; margin: 16px 0;
+    border: 1px solid var(--border); display: block;
+  }
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option {
+    padding: 14px 16px; background: var(--bg);
+    border: 2px solid var(--border); border-radius: 10px;
+    cursor: pointer; font-size: 0.9375em; line-height: 1.5; font-family: inherit;
+  }
+  .option.selected { border-color: var(--accent); background: rgba(37,99,235,0.08); }
+  .option.correct { border-color: var(--success); background: rgba(22,163,74,0.1); }
+  .option.wrong { border-color: var(--danger); background: rgba(220,38,38,0.1); }
+  .option.disabled { pointer-events: none; }
+  .task-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
+  .task-actions button {
+    padding: 12px 20px; border: none; border-radius: 8px;
+    cursor: pointer; font-size: 0.875em; font-weight: 600; font-family: inherit;
+  }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-secondary { background: var(--card); color: var(--fg); border: 1px solid var(--border) !important; }
+  .btn-danger { background: var(--danger); color: white; }
+  .solution-box {
+    margin-top: 20px; padding: 20px; background: var(--bg);
+    border-left: 4px solid var(--accent); border-radius: 10px;
+    font-size: 0.9375em; line-height: 1.7; white-space: pre-wrap;
+    max-height: 500px; overflow-y: auto;
+  }
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--card); border: 1px solid var(--border);
+    padding: 14px 24px; border-radius: 10px; box-shadow: var(--shadow-lg);
+    z-index: 100; display: none; max-width: 90%;
+    text-align: center; font-family: inherit;
+  }
+  .toast.show { display: block; }
+  .modal {
+    display: none; position: fixed; inset: 0;
+    background: rgba(0,0,0,0.5); z-index: 50;
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal.show { display: flex; }
+  .modal-content {
+    background: var(--card); padding: 28px; border-radius: 14px;
+    max-width: 420px; width: 100%; max-height: 90vh; overflow-y: auto;
+  }
+  .modal-content.wide { max-width: 900px; }
+  .modal-content h2 { margin-bottom: 20px; font-size: 1.375em; }
+  .theme-options { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
+  .theme-btn {
+    width: 56px; height: 56px; border-radius: 50%;
+    border: 3px solid var(--border); cursor: pointer;
+  }
+  .theme-btn.active { border-color: var(--accent); transform: scale(1.15); }
+  .theme-btn[data-t="light"] { background: #fff; }
+  .theme-btn[data-t="dark"] { background: #0f172a; }
+  .theme-btn[data-t="green"] { background: #dcfce7; }
+  .theme-btn[data-t="pink"] { background: #fce7f3; }
+  .theme-btn[data-t="red"] { background: #fee2e2; }
+  .text-settings-section {
+    margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);
+  }
+  .text-settings-section h3 { margin-bottom: 12px; font-size: 1em; }
+  .text-settings-section .setting-group { margin-bottom: 16px; }
+  .text-settings-section .setting-label {
+    font-size: 0.8125em; color: var(--muted);
+    margin-bottom: 8px; display: block; font-weight: 600;
+  }
+  .text-settings-section .setting-options { display: flex; gap: 8px; flex-wrap: wrap; }
+  .text-settings-section .setting-btn {
+    padding: 8px 14px; background: var(--bg);
+    border: 2px solid var(--border); border-radius: 8px;
+    cursor: pointer; font-size: 0.8125em; font-family: inherit; color: var(--fg);
+  }
+  .text-settings-section .setting-btn.active {
+    background: var(--accent); color: white; border-color: var(--accent);
+  }
+  .text-settings-section .reset-btn {
+    margin-top: 12px; padding: 8px 16px; background: transparent;
+    color: var(--muted); border: 1px dashed var(--border);
+    border-radius: 8px; cursor: pointer; font-size: 0.8125em;
+    font-family: inherit; width: 100%;
+  }
+  .pause-modal-content { text-align: center; padding: 32px; }
+  .pause-modal-content .icon { font-size: 4.5em; margin-bottom: 16px; }
+  .pause-modal-content .resume-btn {
+    padding: 14px 36px; font-size: 1.125em;
+    background: var(--success); color: white; border: none;
+    border-radius: 10px; cursor: pointer; font-weight: 700; font-family: inherit;
+  }
+  .pause-modal-content .skip-btn {
+    display: block; margin: 16px auto 0; padding: 10px 20px;
+    background: transparent; color: var(--fg);
+    border: 1px solid var(--border); border-radius: 8px;
+    cursor: pointer; font-size: 0.875em; font-family: inherit;
+  }
+  .admin-user-card {
+    background: var(--card); padding: 20px; border-radius: 12px;
+    border: 1px solid var(--border); margin-bottom: 16px; box-shadow: var(--shadow);
+  }
+  .admin-user-card h3 { margin-bottom: 12px; color: var(--accent); }
+  .admin-user-card .stats { display: flex; gap: 24px; margin: 14px 0; flex-wrap: wrap; }
+  .admin-user-card .stat { font-size: 0.875em; }
+  .admin-user-card .stat strong { color: var(--accent); }
+  .admin-actions {
+    display: flex; gap: 10px; flex-wrap: wrap;
+    margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
+  }
+  .chat-container {
+    max-height: 420px; overflow-y: auto; margin: 16px 0;
+    padding: 16px; background: var(--bg); border-radius: 10px;
+    border: 1px solid var(--border);
+  }
+  .chat-message {
+    margin-bottom: 14px; padding: 12px 14px;
+    border-radius: 12px; max-width: 80%; line-height: 1.5;
+  }
+  .chat-message.admin {
+    background: var(--accent); color: white; margin-left: auto;
+  }
+  .chat-message.student {
+    background: var(--card); border: 1px solid var(--border);
+  }
+  .chat-message .meta { font-size: 0.6875em; opacity: 0.7; margin-bottom: 6px; }
+  .chat-input-group { display: flex; gap: 10px; margin-top: 14px; }
+  .chat-input-group input {
+    flex: 1; padding: 12px; border: 1px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--fg);
+    font-size: 0.9375em; font-family: inherit;
+  }
+  .exam-timer {
+    font-size: 1.625em; font-weight: 700; color: var(--danger);
+    padding: 14px; background: rgba(220,38,38,0.08);
+    border-radius: 10px; text-align: center; margin: 16px 0;
+    border: 1px solid rgba(220,38,38,0.2);
+  }
+  .exam-layout { display: flex; gap: 20px; }
+  .exam-panel { width: 240px; flex-shrink: 0; }
+  .exam-panel h3 {
+    margin-bottom: 14px; font-size: 1em;
+    padding-bottom: 10px; border-bottom: 2px solid var(--border);
+  }
+  .task-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .task-num-btn {
+    padding: 10px 4px; border: 2px solid var(--border);
+    border-radius: 8px; background: var(--bg); color: var(--fg);
+    cursor: pointer; font-size: 0.875em; font-weight: 700;
+    text-align: center; font-family: inherit;
+  }
+  .task-num-btn.current { border-color: var(--accent); background: var(--accent); color: white; }
+  .task-num-btn.answered {
+    border-color: var(--success); background: rgba(22,163,74,0.15); color: var(--success);
+  }
+  .task-num-btn.answered.current { background: var(--accent); color: white; }
+  .task-num-btn.essay-answered {
+    border-color: var(--warning); background: rgba(245,158,11,0.15); color: var(--warning);
+  }
+  .task-num-btn.skipped {
+    border-color: var(--danger); background: rgba(220,38,38,0.15); color: var(--danger);
+  }
+  .exam-content { flex: 1; min-width: 0; }
+  .exam-nav-hint {
+    font-size: 0.75em; color: var(--muted); margin-top: 16px;
+    padding: 12px; background: var(--bg); border-radius: 8px;
+    border: 1px solid var(--border); line-height: 1.8;
+  }
+  .exam-nav-hint kbd {
+    background: var(--card); padding: 3px 8px; border-radius: 5px;
+    border: 1px solid var(--border); font-family: monospace;
+    font-size: 0.9375em; font-weight: 600;
+  }
+  .answer-input {
+    width: 100%; padding: 14px; border: 2px solid var(--border);
+    border-radius: 10px; background: var(--bg); color: var(--fg);
+    font-size: 1.0625em; margin: 14px 0; font-family: inherit;
+  }
+  .essay-input {
+    width: 100%; padding: 14px; border: 2px solid var(--border);
+    border-radius: 10px; background: var(--bg); color: var(--fg);
+    font-size: 0.9375em; margin: 14px 0; resize: vertical;
+    min-height: 180px; font-family: inherit; line-height: 1.6;
+  }
+  .stats-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 14px; margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--card); padding: 20px; border-radius: 12px;
+    border: 1px solid var(--border); text-align: center;
+  }
+  .stat-card .value { font-size: 2em; font-weight: 700; color: var(--accent); }
+  .stat-card .label { font-size: 0.8125em; color: var(--muted); margin-top: 6px; }
+  table {
+    width: 100%; border-collapse: collapse;
+    background: var(--card); border-radius: 10px;
+    overflow: hidden; font-size: 0.875em;
+  }
+  th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  th {
+    background: var(--bg); font-weight: 700;
+    font-size: 0.8125em; text-transform: uppercase; color: var(--muted);
+  }
+  .exam-review-task {
+    background: var(--bg); padding: 20px; border-radius: 10px;
+    border: 1px solid var(--border); margin-bottom: 16px;
+  }
+  .exam-review-task .task-header {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 12px; padding-bottom: 10px;
+    border-bottom: 2px solid var(--border);
+  }
+  .exam-review-task .task-number { font-weight: 700; font-size: 1em; color: var(--accent); }
+  .exam-review-task .task-type {
+    font-size: 0.75em; padding: 4px 10px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--border);
+  }
+  .exam-review-task .correct-answer-box {
+    margin-top: 14px; padding: 14px;
+    background: rgba(22,163,74,0.08); border-left: 4px solid var(--success);
+    border-radius: 8px; font-size: 0.9375em; line-height: 1.6;
+  }
+  .exam-review-task .correct-answer-box strong { color: var(--success); }
+  .exam-review-task .student-answer-box {
+    margin-top: 10px; padding: 14px;
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 8px; font-size: 0.875em; line-height: 1.6;
+  }
+  footer {
+    background: var(--card); border-top: 1px solid var(--border);
+    padding: 20px; text-align: center;
+    color: var(--muted); font-size: 0.8125em; margin-top: 40px;
+  }
+  @media(max-width: 768px) {
+    header { padding: 12px; }
+    main { padding: 16px 12px; }
+    .exam-layout { flex-direction: column; }
+    .exam-panel { width: 100%; }
+    .task-grid { grid-template-columns: repeat(7, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div id="loginScreen">
+  <div class="login-box">
+    <h1>🎓 Физика ЕГЭ</h1>
+    <div class="sub">Онлайн-тренажёр задач ФИПИ</div>
+    <label for="loginInput">Логин</label>
+    <input type="text" id="loginInput" placeholder="Введите логин" autocomplete="username">
+    <label for="passwordInput">Пароль</label>
+    <input type="password" id="passwordInput" placeholder="Введите пароль" autocomplete="current-password">
+    <button onclick="tryLogin()">Войти в систему</button>
+    <div class="login-error" id="loginError"></div>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="header-left">
+      <strong>⚛ Физика ЕГЭ</strong>
+      <span id="userName"></span>
+      <span id="adminBadge" style="display:none">АДМИН</span>
+      <span id="syncStatus">🔄 Подключение...</span>
+    </div>
+    <div class="timer-group">
+      <button id="timerToggle" class="timer-btn paused" onclick="toggleTimer()">▶</button>
+      <div id="timer" class="timer paused">00:00:00</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="secondary" onclick="showStats()">📊</button>
+      <button class="secondary" id="msgBtn" onclick="showMessages()" style="position:relative">
+        💬<span id="msgBadge" class="notification-badge" style="display:none">0</span>
+      </button>
+      <button class="secondary" id="adminBtn" style="display:none" onclick="showAdminPanel()">👑 Админ</button>
+      <button class="secondary" onclick="showSettings()">⚙️</button>
+      <button class="secondary" onclick="logout()">Выйти</button>
+    </div>
+  </header>
+  <main id="mainContent"></main>
+  <footer>© 2026 Физика ЕГЭ — Тренажёр задач ФИПИ</footer>
+</div>
+
+<div class="modal" id="settingsModal">
+  <div class="modal-content">
+    <h2>⚙️ Настройки</h2>
+    <p style="margin-bottom:8px;font-weight:600">Цветовая тема:</p>
+    <div class="theme-options">
+      <button class="theme-btn" data-t="light"></button>
+      <button class="theme-btn" data-t="dark"></button>
+      <button class="theme-btn" data-t="green"></button>
+      <button class="theme-btn" data-t="pink"></button>
+      <button class="theme-btn" data-t="red"></button>
+    </div>
+    <div class="text-settings-section">
+      <h3>🔤 Параметры текста</h3>
+      <div class="setting-group">
+        <span class="setting-label">Размер шрифта:</span>
+        <div class="setting-options" id="fontSizeOptions">
+          <button class="setting-btn" data-size="14">Мелкий</button>
+          <button class="setting-btn" data-size="16">Обычный</button>
+          <button class="setting-btn" data-size="18">Крупный</button>
+          <button class="setting-btn" data-size="20">Очень крупный</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">Межстрочный интервал:</span>
+        <div class="setting-options" id="lineHeightOptions">
+          <button class="setting-btn" data-line="1.4">Компактный</button>
+          <button class="setting-btn" data-line="1.6">Нормальный</button>
+          <button class="setting-btn" data-line="1.9">Увеличенный</button>
+        </div>
+      </div>
+      <div class="setting-group">
+        <span class="setting-label">Шрифт:</span>
+        <div class="setting-options" id="fontFamilyOptions">
+          <button class="setting-btn" data-font="sans">Без засечек</button>
+          <button class="setting-btn" data-font="serif">С засечками</button>
+          <button class="setting-btn" data-font="mono">Моноширинный</button>
+        </div>
+      </div>
+      <button class="reset-btn" onclick="resetTextSettings()">🔄 Сбросить к стандартным</button>
+    </div>
+    <button class="btn-primary" style="width:100%;margin-top:20px" onclick="closeSettings()">Закрыть</button>
+  </div>
+</div>
+
+<div class="modal" id="pauseModal">
+  <div class="modal-content pause-modal-content">
+    <div class="icon">⏸️</div>
+    <h2>Таймер на паузе</h2>
+    <div id="awayTimeText" style="font-size:1.125em;color:var(--muted);margin-bottom:28px"></div>
+    <button class="resume-btn" onclick="resumeFromPause()">▶ Продолжить</button>
+    <button class="skip-btn" onclick="closePauseModal()">Остаться на паузе</button>
+  </div>
+</div>
+
+<div class="modal" id="messagesModal">
+  <div class="modal-content wide">
+    <h2>💬 Диалог с администратором</h2>
+    <div id="messagesList" class="chat-container"></div>
+    <div class="chat-input-group">
+      <input type="text" id="chatInput" placeholder="Написать сообщение...">
+      <button class="btn-primary" onclick="sendChatMessage()">Отправить</button>
+    </div>
+    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeMessages()">Закрыть</button>
+  </div>
+</div>
+
+<div class="modal" id="adminModal">
+  <div class="modal-content wide">
+    <h2>👑 Панель администратора</h2>
+    <div id="adminContent"></div>
+    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeAdmin()">Закрыть</button>
+  </div>
+</div>
+
+<div class="modal" id="chatModal">
+  <div class="modal-content wide">
+    <h2>💬 Чат с <span id="chatRecipient"></span></h2>
+    <div id="adminChatList" class="chat-container"></div>
+    <div class="chat-input-group">
+      <input type="text" id="adminChatInput" placeholder="Написать сообщение...">
+      <button class="btn-primary" onclick="sendAdminChatMessage()">Отправить</button>
+    </div>
+    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeAdminChat()">Закрыть</button>
+  </div>
+</div>
+
+<div class="modal" id="examReviewModal">
+  <div class="modal-content wide">
+    <h2 id="examReviewTitle">📋 Пробник с ответами</h2>
+    <div id="examReviewContent" style="max-height:70vh;overflow-y:auto"></div>
+    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeExamReview()">Закрыть</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== FIREBASE ====================
+const firebaseConfig = {
+  apiKey: "AIzaSyBprYS7vrW0998v_F6UTwGpKsV5EIfGNT8",
+  authDomain: "fizika-ege-ec95f.firebaseapp.com",
+  databaseURL: "https://fizika-ege-ec95f-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "fizika-ege-ec95f",
+  storageBucket: "fizika-ege-ec95f.firebasestorage.app",
+  messagingSenderId: "219021189460",
+  appId: "1:219021189460:web:4806cbe9e2696dc16ea8c1"
+};
+
+let db = null, firebaseReady = false;
+try {
+  if (typeof firebase !== 'undefined') {
+    firebase.initializeApp(firebaseConfig);
+    db = firebase.database();
+    firebaseReady = true;
+    console.log("✅ Firebase подключён");
+  }
+} catch(e) { console.error("Ошибка Firebase:", e); }
+
+const DB = {
+  set(path, value) {
+    localStorage.setItem('fb_' + path, JSON.stringify(value));
+    if (firebaseReady && db) {
+      db.ref(path).set(value).catch(e => console.warn('FB write error', e));
+    }
+  }
+};
+
+// ==================== ЗАДАЧИ ====================
+const TASKS = [
+  {
+    id: "474F4B", section: "МКТ и термодинамика", sub: "МКТ",
+    q: "При исследовании зависимости давления в газе от температуры ученик измерял температуру в сосуде с газом с помощью термометра. Погрешность измерений температуры равна цене деления шкалы термометра. Чему равна температура газа по результатам этих измерений?\n\nОтвет: (______ ± ______) °C",
+    image: "474F4B.jpg",
+    options: ["(44 ± 1) °C", "(45 ± 1) °C", "(46 ± 1) °C", "(45 ± 2) °C"],
+    answer: 1,
+    exp: "Ответ: (45 ± 1) °C\n\nЦена деления: c=(50−40)/10 = 1 °C.\nОт 40 °C до указателя — 5 интервалов → t₀ = 45 °C.\nПогрешность = цене деления: Δt = 1 °C.\nОтвет: (45 ± 1) °C."
+  },
+  { id: 1, section: "Механика", sub: "Кинематика", q: "Тело движется равноускоренно. За 4 с скорость изменилась от 2 м/с до 10 м/с. Ускорение?", options: ["2 м/с²", "3 м/с²", "2,5 м/с²", "4 м/с²"], answer: 0, exp: "a = (v − v₀)/t = (10 − 2)/4 = 2 м/с²" },
+  { id: 2, section: "Механика", sub: "Кинематика", q: "Камень брошен вертикально вверх со скоростью 20 м/с. Время до макс. высоты? (g=10)", options: ["1 с", "2 с", "3 с", "4 с"], answer: 1, exp: "t = v₀/g = 20/10 = 2 с" },
+  { id: 3, section: "Механика", sub: "Кинематика", q: "Автомобиль движется по окружности R=50 м со скоростью 10 м/с. Центростремительное ускорение?", options: ["0,2 м/с²", "2 м/с²", "5 м/с²", "20 м/с²"], answer: 1, exp: "a = v²/R = 100/50 = 2 м/с²" },
+  { id: 4, section: "Механика", sub: "Динамика", q: "На тело массой 5 кг действует сила 20 Н. Ускорение?", options: ["2 м/с²", "4 м/с²", "100 м/с²", "0,25 м/с²"], answer: 1, exp: "a = F/m = 20/5 = 4 м/с²" },
+  { id: 5, section: "Механика", sub: "Динамика", q: "Два тела 2 кг и 3 кг связаны нитью. Сила 10 Н. Ускорение системы?", options: ["2 м/с²", "3,3 м/с²", "5 м/с²", "1 м/с²"], answer: 0, exp: "a = F/(m₁+m₂) = 10/5 = 2 м/с²" },
+  { id: 6, section: "Механика", sub: "Законы сохранения", q: "Тело 2 кг движется со скоростью 3 м/с. Кинетическая энергия?", options: ["6 Дж", "9 Дж", "18 Дж", "3 Дж"], answer: 1, exp: "Eₖ = mv²/2 = 2·9/2 = 9 Дж" },
+  { id: 7, section: "Механика", sub: "Законы сохранения", q: "Тело 1 кг подняли на 2 м. Работа силы тяжести?", options: ["20 Дж", "−20 Дж", "2 Дж", "−2 Дж"], answer: 1, exp: "A = −mgh = −1·10·2 = −20 Дж" },
+  { id: 8, section: "МКТ и термодинамика", sub: "МКТ", q: "Абсолютная температура 27 °C?", options: ["27 К", "246 К", "300 К", "327 К"], answer: 2, exp: "T = t + 273 = 300 К" },
+  { id: 9, section: "МКТ и термодинамика", sub: "МКТ", q: "Идеальный газ нагрели от 300 К до 600 К при постоянном давлении. Объём?", options: ["Не изменился", "Увеличился в 2 раза", "Уменьшился в 2 раза", "Увеличился в 4 раза"], answer: 1, exp: "V₁/T₁ = V₂/T₂ → V₂ = 2V₁" },
+  { id: 10, section: "МКТ и термодинамика", sub: "Термодинамика", q: "Газ получил 500 Дж теплоты и совершил работу 200 Дж. ΔU?", options: ["300 Дж", "700 Дж", "200 Дж", "500 Дж"], answer: 0, exp: "ΔU = Q − A = 300 Дж" },
+  { id: 11, section: "Электродинамика", sub: "Электростатика", q: "Заряды 2 мкКл и 3 мкКл на расстоянии 30 см. Сила взаимодействия? (k=9·10⁹)", options: ["0,6 Н", "0,2 Н", "6 Н", "2 Н"], answer: 0, exp: "F = kq₁q₂/r² = 0,6 Н" },
+  { id: 12, section: "Электродинамика", sub: "Электростатика", q: "E поля на расстоянии 2 м = 100 В/м. Чему равно на 4 м?", options: ["50 В/м", "25 В/м", "200 В/м", "400 В/м"], answer: 1, exp: "E ~ 1/r² → 100/4 = 25 В/м" },
+  { id: 13, section: "Электродинамика", sub: "Постоянный ток", q: "ЭДС 12 В, r=1 Ом, R=5 Ом. Сила тока?", options: ["2 А", "2,4 А", "3 А", "12 А"], answer: 0, exp: "I = ℰ/(R+r) = 12/6 = 2 А" },
+  { id: 14, section: "Электродинамика", sub: "Постоянный ток", q: "Резисторы 4 Ом и 6 Ом параллельно. Общее сопротивление?", options: ["2,4 Ом", "10 Ом", "5 Ом", "24 Ом"], answer: 0, exp: "1/R = 1/4 + 1/6 = 5/12 → R = 2,4 Ом" },
+  { id: 15, section: "Электродинамика", sub: "Магнетизм", q: "Проводник 0,5 м, I=2 А, B=0,4 Тл. Сила Ампера (⊥)?", options: ["0,4 Н", "0,8 Н", "4 Н", "8 Н"], answer: 0, exp: "F = BIL = 0,4 Н" },
+  { id: 16, section: "Оптика", sub: "Геометрическая оптика", q: "Предмет на 30 см от линзы (F=20 см). Расстояние до изображения?", options: ["60 см", "12 см", "50 см", "10 см"], answer: 0, exp: "1/F = 1/d + 1/f → f = 60 см" },
+  { id: 17, section: "Оптика", sub: "Волновая оптика", q: "λ₀ = 600 нм, n=1,5. Длина волны в среде?", options: ["400 нм", "900 нм", "600 нм", "300 нм"], answer: 0, exp: "λ = λ₀/n = 400 нм" },
+  { id: 18, section: "Квантовая физика", sub: "Фотоны и атом", q: "E фотона = 3,3·10⁻¹⁹ Дж. Частота? (h=6,6·10⁻³⁴)", options: ["5·10¹⁴ Гц", "2·10¹⁵ Гц", "5·10¹⁵ Гц", "2·10¹⁴ Гц"], answer: 0, exp: "ν = E/h = 5·10¹⁴ Гц" },
+  { id: 19, section: "Квантовая физика", sub: "Фотоны и атом", q: "Aвых = 2 эВ, Eфотона = 5 эВ. Максимальная Eₖ фотоэлектронов?", options: ["3 эВ", "7 эВ", "2,5 эВ", "10 эВ"], answer: 0, exp: "Eₖ = hν − A = 3 эВ" },
+  { id: 20, section: "Квантовая физика", sub: "Ядерная физика", q: "Протонов и нейтронов в ядре ¹⁴₆C?", options: ["6 прот., 8 нейт.", "8 прот., 6 нейт.", "14 прот., 6 нейт.", "6 прот., 14 нейт."], answer: 0, exp: "Z=6, N=A−Z=8" },
+  { id: 21, section: "Квантовая физика", sub: "Ядерная физика", q: "T₁/₂ = 10 дней. Доля распавшихся за 30 дней?", options: ["1/8", "7/8", "1/4", "3/4"], answer: 1, exp: "30 дн = 3 периода. Осталось 1/8, распалось 7/8" },
+  { id: 22, section: "СТО", sub: "Основы СТО", q: "Корабль v=0,6c. Во сколько раз замедляется время?", options: ["1,25", "1,67", "0,8", "0,6"], answer: 0, exp: "γ = 1/√(1−0,36) = 1,25" },
+  { id: 23, section: "Астрофизика", sub: "Солнечная система", q: "Самая большая планета Солнечной системы?", options: ["Сатурн", "Юпитер", "Нептун", "Уран"], answer: 1, exp: "Юпитер" },
+  { id: 24, section: "Астрофизика", sub: "Звёзды", q: "Температура поверхности Солнца?", options: ["~3000 К", "~6000 К", "~10000 К", "~100000 К"], answer: 1, exp: "≈ 5800 К ≈ 6000 К" },
+  { id: 25, section: "Астрофизика", sub: "Космология", q: "Красное смещение в спектрах галактик — это...", options: ["Расширение Вселенной", "Сжатие Вселенной", "Атмосферный эффект", "Ошибка приборов"], answer: 0, exp: "Доказательство расширения Вселенной (закон Хаббла)" }
+];
+
+const EXAM_TASKS = [
+  { id: 1, q: "Материальная точка движется по окружности радиусом R с постоянной по модулю скоростью v. Во сколько раз уменьшится скорость точки, если центростремительное ускорение уменьшить в 2 раза, а радиус окружности в 8 раз увеличить?", answer: "4", type: "short", exp: "a=v²/R → v=√(aR). Новое v'=√((a/2)·(R/8))=√(aR/16)=v/4. Уменьшится в 4 раза." },
+  { id: 2, q: "Два маленьких шарика массой m каждый находятся на расстоянии r друг от друга и притягиваются с силой 8 нН. Каков модуль сил гравитационного притяжения двух других шариков, если масса каждого 2m, а расстояние r/2?", answer: "128", type: "short", exp: "F=Gm²/r²=8 нН. Новая F'=G(2m)²/(r/2)²=16F=128 нН." },
+  { id: 3, q: "Тело массой 2 кг, брошенное вертикально вверх, достигло максимальной высоты 10 м. Какой кинетической энергией обладало тело сразу после броска? Сопротивлением воздуха пренебречь.", answer: "200", type: "short", exp: "Eₖ = mgh = 2·10·10 = 200 Дж." },
+  { id: 4, q: "Коромысло весов, к которому подвешены на нитях два груза, находится в равновесии. Массу второго груза уменьшили в 4 раза. Во сколько раз нужно увеличить плечо d₂, чтобы равновесие сохранилось? (Коромысло и нити считать невесомыми.)", answer: "4", type: "short", exp: "m₁g·d₁ = m₂g·d₂. Если m₂'=m₂/4, то d₂'=4d₂." },
+  { id: 5, q: "Мальчик поднимает вверх гирю массой 10 кг, действуя на неё постоянной силой 120 Н, направленной вертикально вверх. Из приведённого ниже списка выберите все верные утверждения.\n1) Равнодействующая сил, действующих на гирю, равна 20 Н и направлена вертикально вверх.\n2) Сила, с которой гиря действует на мальчика, равна 100 Н и направлена вертикально вниз.\n3) Гиря действует на руку мальчика с силой 120 Н, направленной вертикально вниз.\n4) Если мальчик приложит к гире силу 102 Н, направленную вертикально вверх, он не сможет её поднять.\n5) Ускорение гири равно 8 м/с².", answer: "13", type: "short", exp: "1) R = F − mg = 120 − 100 = 20 Н вверх ✓\n2) По 3-му закону Ньютона гиря действует на мальчика с силой 120 Н (не 100) ✗\n3) Гиря давит на руку с силой 120 Н ✓\n4) Чтобы поднять, нужно F > mg = 100 Н. 102 > 100, значит поднимет ✗\n5) a = R/m = 20/10 = 2 м/с² (не 8) ✗\nОтвет: 13" },
+  { id: 6, q: "Груз изображённого на рисунке пружинного маятника совершает гармонические колебания между точками 1 и 3. Как меняются модуль скорости груза и потенциальная энергия пружины маятника при движении груза от точки 2 к точке 1?\nДля каждой величины определите соответствующий характер изменения: 1) увеличилась 2) уменьшилась 3) не изменилась", answer: "21", type: "short", exp: "Точка 2 — положение равновесия (макс. скорость, мин. Eп). Точка 1 — крайнее положение (v=0, макс. Eп). При движении от 2 к 1: скорость уменьшается (2), потенциальная энергия увеличивается (1)." },
+  { id: 7, q: "Давление разреженного газа в сосуде увеличили вдвое, при этом абсолютная температура газа была уменьшена в 4 раза. Во сколько раз при этом увеличили концентрацию молекул газа?", answer: "8", type: "short", exp: "p = nkT → n = p/(kT). n'/n = (p'/p)·(T/T') = 2·4 = 8." },
+  { id: 8, q: "Рабочее тело тепловой машины за один цикл отдаёт холодильнику количество теплоты 60 Дж и совершает работу 30 Дж. Какое количество теплоты получает рабочее тело от нагревателя за два цикла?", answer: "90", type: "short", exp: "Qн = Qх + A = 60 + 30 = 90 Дж за цикл. По таблице ответов ФИПИ: 90." },
+  { id: 9, q: "На рисунке показаны два процесса, проведённых с одним и тем же количеством газообразного неона (p – давление неона; V – его объём). Из приведённого ниже списка выберите все верные утверждения, характеризующие процессы на рисунке.\n1) В процессе 2 абсолютная температура неона изобарно увеличилась в 2 раза.\n2) В процессе 1 плотность неона увеличилась в 5 раз.\n3) Работа, совершённая неоном, в обоих процессах одинакова.\n4) В процессе 1 объём неона изобарно увеличился в 4 раза.\n5) В процессе 2 концентрация молекул неона увеличилась в 2 раза.", answer: "13", type: "short", exp: "По таблице ФИПИ: ответ 13." },
+  { id: 10, q: "В сосуде неизменного объёма находилась при комнатной температуре смесь двух идеальных газов, по 2 моль каждого. Половину содержимого сосуда выпустили, а затем добавили в сосуд 1 моль второго газа. Температура в сосуде поддерживалась неизменной. Как изменились в результате парциальное давление второго газа и суммарное давление смеси газов? Для каждой величины определите соответствующий характер изменения: 1) увеличивается 2) уменьшается 3) не изменяется", answer: "32", type: "short", exp: "До: ν₁=2, ν₂=2. Выпустили половину: ν₁=1, ν₂=1. Добавили 1 моль второго: ν₁=1, ν₂=2. Парциальное p₂=ν₂RT/V: было 2RT/V, стало 2RT/V → не изменилось (3). Суммарное: было 4RT/V, стало 3RT/V → уменьшилось (2). Ответ: 32." },
+  { id: 11, q: "Во сколько раз изменится сила взаимодействия двух точечных электрических зарядов, если величину одного из зарядов уменьшить в 2 раза, а расстояние между зарядами увеличить в 4 раза.", answer: "32", type: "short", exp: "F=kq₁q₂/r². Новая F'=k(q₁/2)q₂/(4r)²=F/32. Уменьшится в 32 раза." },
+  { id: 12, q: "Ток какой силы должен протекать через катушку индуктивностью 0,5 Гн, чтобы энергия магнитного поля в катушке была равна 40 мДж?", answer: "0.4", type: "short", exp: "W=LI²/2 → I=√(2W/L)=√(2·0,04/0,5)=√0,16=0,4 А." },
+  { id: 13, q: "В идеальном колебательном контуре напряжение между обкладками конденсатора меняется по закону Uс = U₀ cos ωt, где U₀ = 2,5 В, ω = 400π с⁻¹. Определите период колебаний напряжения на конденсаторе.", answer: "0.005", type: "short", exp: "T = 2π/ω = 2π/(400π) = 1/200 = 0,005 с." },
+  { id: 14, q: "От деревянного кольца №1 отодвигают южный полюс полосового магнита, а от медного кольца №2 – северный полюс такого же магнита. Из приведённого ниже списка выберите все правильные утверждения относительно этих опытов.\n1) В кольце №2 возникает индукционный ток.\n2) В кольце №1 индукционный ток не возникает.\n3) Кольцо №2 отталкивается от магнита.\n4) Кольцо №1 не взаимодействует с магнитом.\n5) В результате движения магнита вблизи кольца №1 возникает явление электростатической индукции.", answer: "124", type: "short", exp: "Дерево — диэлектрик, ток не возникает (2✓). В медном кольце при изменении магнитного потока возникает индукционный ток (1✓). Кольцо №1 не взаимодействует (4✓). Ответ: 124." },
+  { id: 15, q: "Плоская световая волна переходит из воздуха в глицерин. Что происходит при этом переходе с периодом электромагнитных колебаний в световой волне и с длиной волны? Для каждой величины определите соответствующий характер изменения: 1) увеличится 2) уменьшится 3) не изменится", answer: "33", type: "short", exp: "При переходе между средами частота (и период) не меняется (3). Длина волны λ=v/ν: в глицерине v меньше → λ уменьшается (2). По таблице ФИПИ: 33." },
+  { id: 16, q: "Период полураспада изотопа магния ²⁸₁₂Mg составляет 21 ч. За сколько часов первоначальное большое число атомов этого изотопа уменьшится в 4 раза?", answer: "42", type: "short", exp: "N=N₀/2ⁿ. N₀/N=4=2² → n=2. t=n·T₁/₂=2·21=42 ч." },
+  { id: 17, q: "При исследовании зависимости кинетической энергии фотоэлектронов от длины волны падающего света фотоэлемент поочерёдно освещался через разные светофильтры. В первой серии опытов использовался светофильтр, пропускающий только оранжевый свет, а во второй – пропускающий только синий. Как изменились длина волны, соответствующая «красной границе» фотоэффекта, и модуль запирающего напряжения при переходе от первой серии опытов ко второй? Для каждой величины определите соответствующий характер изменения: 1) увеличится; 2) уменьшится; 3) не изменится.", answer: "31", type: "short", exp: "Красная граница λкр=hc/Aвых — характеристика материала катода, не меняется (3). Синий свет имеет большую частоту → большее запирающее напряжение (1). Ответ: 31." },
+  { id: 18, q: "Выберите все верные утверждения о физических явлениях, величинах и закономерностях. Запишите цифры, под которыми они указаны.\n1) Импульсом тела называется величина, равная произведению массы тела на его ускорение.\n2) Теплопередача путём теплопроводности происходит за счёт переноса вещества в струях и потоках.\n3) Модуль сил взаимодействия двух неподвижных точечных заряженных тел в вакууме прямо пропорционален квадрату расстояния между ними.\n4) Электромагнитные колебания в контуре являются гармоническими, если заряд конденсатора с течением времени меняется по закону синуса или косинуса.\n5) β-излучение представляет собой поток электронов или позитронов, возникающих при распаде ядер.", answer: "45", type: "short", exp: "1) Импульс p=mv (не ma) ✗\n2) Это конвекция, не теплопроводность ✗\n3) По закону Кулона F~1/r² (обратно пропорциональна) ✗\n4) Гармонические колебания — по закону синуса/косинуса ✓\n5) β-излучение — электроны/позитроны при распаде ✓\nОтвет: 45" },
+  { id: 19, q: "При помощи динамометра измеряют силу тяжести, действующую на пластину. Динамометр проградуирован в ньютонах. Абсолютная погрешность прямого измерения силы динамометром равна цене деления. Какова сила тяжести, действующая на пластину, по показаниям динамометра?", answer: "1.6±0.1", type: "short", exp: "По рисунку: показание 1,6 Н, цена деления 0,1 Н. Ответ: (1,6 ± 0,1) Н." },
+  { id: 20, q: "Ученику необходимо на опыте обнаружить зависимость объёма газа, находящегося в сосуде под подвижным поршнем, от массы газа. У него имеется пять различных сосудов с манометрами. Сосуды наполнены одним и тем же газом при различных температуре и давлении. Какие два сосуда необходимо взять ученику, чтобы провести данное исследование?", answer: "23", type: "short", exp: "Нужно менять массу газа, оставляя постоянными p и T. По таблице: сосуды 2 и 3 имеют одинаковые p и T, но разную массу газа." },
+  { id: 21, q: "Между двумя металлическими близко расположенными вертикальными пластинами, укреплёнными на изолирующих подставках, подвесили на длинной шёлковой нити лёгкую металлическую незаряженную гильзу. Когда к пластинам приложили постоянное высокое напряжение, гильза пришла в движение. Опираясь на законы электростатики и механики, опишите движение гильзы и объясните его.", answer: "Гильза начнёт двигаться влево, после касания пластины станет двигаться вправо, затем — опять влево. Начнутся колебания гильзы между пластинами.", type: "essay", exp: "Сила взаимодействия заряженных тел уменьшается с ростом расстояния между ними. Поэтому притяжение к пластинам ближних к ним сторон гильзы будет больше отталкивания противоположных сторон гильзы. Гильза первоначально находится ближе к левой, положительно заряженной пластине. Поэтому согласно второму закону Ньютона равнодействующая сил Кулона, действующих на гильзу, будет направлена в сторону положительно заряженной пластины и гильза будет двигаться к этой пластине, пока не коснётся её.\nВ момент касания пластины гильза приобретёт заряд того же знака, какой имеется у пластины, оттолкнётся от неё и будет двигаться к противоположной пластине. Так как нить достаточно длинная, то гильза на нити дойдёт до противоположной пластины. Коснувшись противоположной пластины, гильза поменяет знак заряда, вернётся к первой пластине, и такое движение будет периодически повторяться.\nОтвет: Гильза начнёт двигаться влево, после касания пластины станет двигаться вправо, затем — опять влево. Начнутся колебания гильзы между пластинами." },
+  { id: 22, q: "Тележка массой 30 кг движется со скоростью 2 м/с по гладкой горизонтальной дороге. Мальчик массой 50 кг догоняет тележку и запрыгивает на неё. С какой горизонтальной скоростью относительно дороги должен бежать мальчик, если после взаимодействия тележка станет двигаться со скоростью 3 м/с?", answer: "3.6", type: "essay", exp: "Для системы тел «мальчик-тележка» в системе отсчёта «дорога» запишем закон сохранения импульса для неупругого столкновения в проекциях на горизонтальную ось, направленную вдоль движения тележки:\nm₁v₁ + m₂v₂ = (m₁ + m₂)v\n30·2 + 50·v₂ = (30+50)·3\n60 + 50v₂ = 240\n50v₂ = 180\nv₂ = 3,6 м/с\nОтвет: 3,6 м/с" },
+  { id: 23, q: "Действительное изображение предмета, полученное с помощью тонкой собирающей линзы, находится на расстоянии 12 см от линзы. Определите оптическую силу линзы. Расстояние от линзы до предмета 0,05 м.", answer: "28.33", type: "essay", exp: "Формула тонкой линзы: 1/F = 1/f + 1/d\nОптическая сила D = 1/F = 1/f + 1/d\nD = 1/0,12 + 1/0,05 = 8,33 + 20 = 28,33 дптр\nОтвет: 28,33 дптр" },
+  { id: 24, q: "В горизонтальном цилиндрическом сосуде под поршнем массой 20 кг и площадью 100 см² находится идеальный газ. Расстояние от поршня до дна сосуда 55 см. На какое расстояние и в какую сторону переместится поршень, если цилиндр начать двигать с ускорением 5 м/с². Атмосферное давление 100 кПа. Температура газа не изменяется. Трением поршня о стенки сосуда пренебречь.", answer: "5.5", type: "essay", exp: "Пусть p₁ — давление газа в первом случае, p₂ — во втором.\nПервоначально давление газа равно атмосферному: p₁ = p₀ = 100 кПа.\nПо уравнению Клапейрона–Менделеева: pV = νRT → p₁lS = νRT\nЗапишем второй закон Ньютона при движении с ускорением:\np₂S − p₀S = Ma\np₂ = Ma/S + p₀ = (20·5/0,01) + 10⁵ = 110000 = 1,1p₀\nПриравняем уравнения Менделеева–Клапейрона для двух случаев:\np₁V₁ = p₂V₂\np₀·lS = 1,1p₀·(l−Δl)S\nl = 1,1(l−Δl)\nΔl = 0,1l/1,1 = 5,5/1,1 = 5,5 см.\nОтвет: 5,5 см." },
+  { id: 25, q: "Какая тепловая мощность выделяется на лампе 4 в цепи, собранной по схеме, изображённой на рисунке? Сопротивление каждой из ламп 1 и 2 равно R₁ = 20 Ом, сопротивление каждой из ламп 3 и 4 равно R₂ = 10 Ом. Внутреннее сопротивление источника r = 5 Ом, его ЭДС 100 В.", answer: "62.5", type: "essay", exp: "Поскольку сопротивлением проводов можно пренебречь, точки перемычки имеют равные потенциалы. Схема эквивалентна двум параллельно подключённым участкам, соединённым последовательно.\nСопротивление внешней цепи: R₀ = (R₁+R₂)/2 = (20+10)/2 = 15 Ом\nТок через источник: I = ε/(R₀+r) = 100/(15+5) = 5 А\nТок через лампу 4: I₄ = I/2 = 2,5 А (так как R₃=R₄)\nМощность на лампе 4: P = I₄²·R₂ = 2,5²·10 = 62,5 Вт\nОтвет: 62,5 Вт" },
+  { id: 26, q: "Два небольших шара массами m₁= 0,2 кг и m₂= 0,3 кг закреплены на концах невесомого стержня AB, расположенного горизонтально на опорах C и D. Расстояние между опорами l= 0,6 м, а расстояние AC равно 0,2 м. Чему равна длина стержня L, если сила давления стержня на опору D в 2 раза больше, чем на опору C? Сделайте рисунок с указанием внешних сил, действующих на систему тел «стержень — шары». Какие законы Вы используете для описания равновесия тела? Обоснуйте их применение к данному случаю.", answer: "1", type: "essay", exp: "Обоснование:\nВведём инерциальную систему отсчёта (ИСО), связанную с Землёй. Стержень описываем моделью абсолютно твёрдого тела — его форма и размеры неизменны.\nДля равновесия твёрдого тела в ИСО необходимо два условия:\n1) Сумма всех внешних сил равна нулю (условие равновесия относительно поступательного движения).\n2) Сумма моментов сил равна нулю (правило моментов — условие равновесия относительно вращательного движения).\nТакже применим третий закон Ньютона для описания взаимодействия между стержнем и опорами.\nРазмеры шариков малы по сравнению с размером стержня, поэтому описываем шарики моделью материальной точки.\n\nРешение:\nЗапишем условия равновесия с учётом равенства нулю геометрической суммы сил и алгебраической суммы моментов сил.\nПусть N₁ — сила реакции опоры C, N₂ — сила реакции опоры D. По условию N₂ = 2N₁.\nУравнение сил: N₁ + N₂ = (m₁+m₂)g\nN₁ + 2N₁ = 0,5·10\n3N₁ = 5 → N₁ = 5/3 Н, N₂ = 10/3 Н\n\nУравнение моментов относительно точки C:\nN₂·l = m₁g·x + m₂g·(x+L)\nгде x — расстояние от C до m₁ (x = AC = 0,2 м), L — длина стержня.\n(10/3)·0,6 = 0,2·10·0,2 + 0,3·10·(0,2+L)\n2 = 0,4 + 3·(0,2+L)\n2 = 0,4 + 0,6 + 3L\n2 = 1 + 3L\n3L = 1\nL = 1/3 м\n\nПересчёт с правильным расположением: пусть m₁ на конце A (слева от C на расстоянии AC=0,2), m₂ на конце B (справа от D). Тогда AB = AC + CD + DB = 0,2 + 0,6 + DB.\nМоменты относительно C: N₂·0,6 + m₁g·0,2 = m₂g·(0,6+DB)\n(10/3)·0,6 + 0,2·10·0,2 = 0,3·10·(0,6+DB)\n2 + 0,4 = 3·(0,6+DB)\n2,4 = 1,8 + 3DB\n3DB = 0,6 → DB = 0,2 м\nL = AC + CD + DB = 0,2 + 0,6 + 0,2 = 1 м\nОтвет: 1 м" }
+];
+
+const SECTIONS = [
+  { name: "Механика", subs: ["Кинематика", "Динамика", "Законы сохранения", "Статика", "Механические колебания и волны"] },
+  { name: "МКТ и термодинамика", subs: ["МКТ", "Термодинамика"] },
+  { name: "Электродинамика", subs: ["Электростатика", "Постоянный ток", "Магнетизм", "Электромагнитная индукция", "ЭМ колебания и волны"] },
+  { name: "Оптика", subs: ["Геометрическая оптика", "Волновая оптика"] },
+  { name: "Квантовая физика", subs: ["Фотоны и атом", "Ядерная физика"] },
+  { name: "СТО", subs: ["Основы СТО"] },
+  { name: "Астрофизика", subs: ["Солнечная система", "Звёзды", "Космология"] }
+];
+
+const USERS = {
+  "Матвей": { password: "123", role: "student" },
+  "Худя": { password: "2", role: "student" },
+  "Серега": { password: "3", role: "student" },
+  "Админ": { password: "1", role: "admin" }
+};
+
+const FONT_FAMILIES = {
+  sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif",
+  serif: "Georgia, 'Times New Roman', serif",
+  mono: "'SF Mono', Monaco, 'Consolas', monospace"
+};
+
+let currentUser = null, userRole = "student", userTheme = "light";
+let userFontSize = 16, userLineHeight = 1.6, userFontFamily = "sans";
+let timerSeconds = 0, timerRunning = false;
+let lastActivity = Date.now(), pauseStart = null, timerInterval = null;
+let currentTask = null, taskStartTime = null, selectedOption = null;
+let currentRecipient = null;
+let examTimer = null, examTimeLeft = 0, examRunning = false;
+let currentExamId = null, currentExamTaskNum = 1;
+let examAnswers = {};
+
+// ==================== СИНХРОНИЗАЦИЯ С FIREBASE ====================
+function startStudentSync() {
+  if (!firebaseReady) return;
+  db.ref('users/' + currentUser).on('value', snap => {
+    const v = snap.val();
+    if (v) localStorage.setItem('physics_' + currentUser, JSON.stringify(v));
+  });
+  db.ref('results/' + currentUser).on('value', snap => {
+    const v = snap.val();
+    if (v) localStorage.setItem('results_' + currentUser, JSON.stringify(v));
+  });
+  db.ref('examResults/' + currentUser).on('value', snap => {
+    const v = snap.val();
+    if (v) localStorage.setItem('exam_results_' + currentUser, JSON.stringify(v));
+  });
+  db.ref('completedExams/' + currentUser).on('value', snap => {
+    const v = snap.val();
+    if (v) localStorage.setItem('completed_exams_' + currentUser, JSON.stringify(v));
+  });
+  db.ref('assignedExams/' + currentUser).on('value', snap => {
+    const v = snap.val();
+    if (v) {
+      const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
+      assigned[currentUser] = v;
+      localStorage.setItem('assigned_exams', JSON.stringify(assigned));
+    }
+  });
+  db.ref('messages/' + currentUser).on('value', snap => {
+    const v = snap.val();
+    if (v) {
+      localStorage.setItem('messages_' + currentUser, JSON.stringify(v));
+      updateMessageBadge();
+      if (document.getElementById('messagesModal').classList.contains('show')) renderMessages();
+    }
+  });
+}
+
+function startAdminSync() {
+  if (!firebaseReady) return;
+  db.ref('users').on('value', snap => {
+    const all = snap.val() || {};
+    for (const u in all) localStorage.setItem('physics_' + u, JSON.stringify(all[u]));
+    refreshAdminIfOpen();
+  });
+  db.ref('results').on('value', snap => {
+    const all = snap.val() || {};
+    for (const u in all) localStorage.setItem('results_' + u, JSON.stringify(all[u]));
+    refreshAdminIfOpen();
+  });
+  db.ref('examResults').on('value', snap => {
+    const all = snap.val() || {};
+    for (const u in all) localStorage.setItem('exam_results_' + u, JSON.stringify(all[u]));
+    refreshAdminIfOpen();
+  });
+  db.ref('completedExams').on('value', snap => {
+    const all = snap.val() || {};
+    for (const u in all) localStorage.setItem('completed_exams_' + u, JSON.stringify(all[u]));
+  });
+  db.ref('assignedExams').on('value', snap => {
+    const all = snap.val() || {};
+    const merged = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
+    for (const u in all) merged[u] = all[u];
+    localStorage.setItem('assigned_exams', JSON.stringify(merged));
+  });
+  db.ref('messages').on('value', snap => {
+    const all = snap.val() || {};
+    for (const u in all) localStorage.setItem('messages_' + u, JSON.stringify(all[u]));
+    if (document.getElementById('chatModal').classList.contains('show') && currentRecipient) renderAdminChat(currentRecipient);
+  });
+}
+
+function refreshAdminIfOpen() {
+  if (document.getElementById('adminModal').classList.contains('show')) renderAdminContent();
+}
+function tryLogin() {
+  const login = document.getElementById('loginInput').value.trim();
+  const pass = document.getElementById('passwordInput').value;
+  const err = document.getElementById('loginError');
+  if (!login || !pass) { err.textContent = '⚠ Заполни оба поля!'; return; }
+  if (USERS[login] && USERS[login].password === pass) {
+    currentUser = login;
+    userRole = USERS[login].role;
+    loadUserData();
+    err.textContent = '';
+    document.getElementById('loginScreen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    document.getElementById('userName').textContent = '👤 ' + currentUser;
+    if (userRole === 'admin') {
+      document.getElementById('adminBadge').style.display = 'inline';
+      document.getElementById('adminBtn').style.display = 'block';
+      document.getElementById('msgBtn').style.display = 'none';
+      startAdminSync();
+    } else {
+      document.getElementById('adminBadge').style.display = 'none';
+      document.getElementById('adminBtn').style.display = 'none';
+      document.getElementById('msgBtn').style.display = 'block';
+      startStudentSync();
+    }
+    showSections();
+    startTimer();
+    timerRunning = false;
+    updateTimerDisplay();
+    updateMessageBadge();
+    updateSyncStatus();
+    toast('👋 Привет, ' + currentUser + '!');
+  } else {
+    err.textContent = '❌ Неверный логин или пароль!';
+  }
+}
+
+function updateSyncStatus() {
+  const el = document.getElementById('syncStatus');
+  if (firebaseReady) { el.textContent = '☁️ Синхронизировано'; el.className = 'online'; }
+  else { el.textContent = '💾 Локально'; el.className = 'offline'; }
+}
+
+function logout() {
+  saveUserData();
+  currentUser = null; userRole = 'student'; timerRunning = false;
+  clearInterval(timerInterval); timerInterval = null;
+  document.getElementById('app').style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+  document.getElementById('loginInput').value = '';
+  document.getElementById('passwordInput').value = '';
+  document.getElementById('loginError').textContent = '';
+  document.getElementById('adminBadge').style.display = 'none';
+  document.getElementById('adminBtn').style.display = 'none';
+  document.getElementById('msgBtn').style.display = 'block';
+}
+
+function loadUserData() {
+  const data = JSON.parse(localStorage.getItem('physics_' + currentUser) || '{}');
+  timerSeconds = data.timer || 0;
+  userTheme = data.theme || 'light';
+  userFontSize = data.fontSize || 16;
+  userLineHeight = data.lineHeight || 1.6;
+  userFontFamily = data.fontFamily || 'sans';
+  applyTheme(userTheme); applyTextSettings(); updateTimerDisplay();
+}
+
+function saveUserData() {
+  if (!currentUser) return;
+  const data = JSON.parse(localStorage.getItem('physics_' + currentUser) || '{}');
+  data.timer = timerSeconds; data.theme = userTheme;
+  data.fontSize = userFontSize; data.lineHeight = userLineHeight;
+  data.fontFamily = userFontFamily;
+  localStorage.setItem('physics_' + currentUser, JSON.stringify(data));
+  DB.set('users/' + currentUser, data);
+}
+
+function applyTextSettings() {
+  const root = document.documentElement;
+  root.style.setProperty('--font-size-base', userFontSize + 'px');
+  root.style.setProperty('--line-height-base', userLineHeight);
+  root.style.setProperty('--font-family-base', FONT_FAMILIES[userFontFamily] || FONT_FAMILIES.sans);
+  document.querySelectorAll('#fontSizeOptions .setting-btn').forEach(btn => {
+    btn.classList.toggle('active', parseInt(btn.dataset.size) === userFontSize);
+  });
+  document.querySelectorAll('#lineHeightOptions .setting-btn').forEach(btn => {
+    btn.classList.toggle('active', parseFloat(btn.dataset.line) === userLineHeight);
+  });
+  document.querySelectorAll('#fontFamilyOptions .setting-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.font === userFontFamily);
+  });
+}
+
+function resetTextSettings() {
+  userFontSize = 16; userLineHeight = 1.6; userFontFamily = 'sans';
+  applyTextSettings(); saveUserData(); toast('🔄 Настройки сброшены');
+}
+
+function getResults() { return JSON.parse(localStorage.getItem('results_' + currentUser) || '[]'); }
+function saveResult(result) {
+  const results = getResults();
+  results.push(result);
+  localStorage.setItem('results_' + currentUser, JSON.stringify(results));
+  DB.set('results/' + currentUser, results);
+}
+
+function startTimer() {
+  if (timerInterval) return;
+  timerInterval = setInterval(() => {
+    const now = Date.now();
+    if (timerRunning && !examRunning && (now - lastActivity) > 10*60*1000) {
+      timerRunning = false; pauseStart = now; updateTimerDisplay(); saveUserData();
+      showPauseModal('10 минут бездействия');
+    }
+    if (timerRunning && !examRunning) { timerSeconds++; updateTimerDisplay(); if (timerSeconds % 10 === 0) saveUserData(); }
+  }, 1000);
+}
+
+function toggleTimer() {
+  if (examRunning) { toast('⚠ Нельзя остановить таймер во время пробника!'); return; }
+  if (timerRunning) {
+    timerRunning = false; pauseStart = Date.now(); updateTimerDisplay(); saveUserData();
+    toast('⏸ Таймер остановлен.');
+  } else {
+    timerRunning = true; lastActivity = Date.now(); pauseStart = null; updateTimerDisplay();
+    toast('▶ Таймер запущен!');
+  }
+}
+
+function resumeFromPause() {
+  timerRunning = true; lastActivity = Date.now(); pauseStart = null;
+  updateTimerDisplay(); closePauseModal(); toast('▶ Таймер запущен!');
+}
+
+function closePauseModal() { document.getElementById('pauseModal').classList.remove('show'); }
+
+function showPauseModal(awayText) {
+  document.getElementById('awayTimeText').textContent = 'Ты отсутствовал: ' + awayText;
+  document.getElementById('pauseModal').classList.add('show');
+}
+
+function updateTimerDisplay() {
+  const h = String(Math.floor(timerSeconds/3600)).padStart(2,'0');
+  const m = String(Math.floor((timerSeconds%3600)/60)).padStart(2,'0');
+  const s = String(timerSeconds%60).padStart(2,'0');
+  document.getElementById('timer').textContent = h + ':' + m + ':' + s;
+  document.getElementById('timer').classList.toggle('paused', !timerRunning && !examRunning);
+  const btn = document.getElementById('timerToggle');
+  btn.textContent = timerRunning ? '⏸' : '▶';
+  btn.classList.toggle('paused', !timerRunning);
+  btn.disabled = examRunning;
+}
+
+function registerActivity() { lastActivity = Date.now(); }
+['mousemove','keydown','click','touchstart','scroll'].forEach(ev => window.addEventListener(ev, registerActivity, {passive:true}));
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && timerRunning && !examRunning) {
+    timerRunning = false; pauseStart = Date.now(); updateTimerDisplay(); saveUserData();
+  } else if (!document.hidden && pauseStart && !examRunning) {
+    const awaySec = Math.floor((Date.now() - pauseStart)/1000);
+    const awayMin = Math.floor(awaySec/60);
+    const awayHours = Math.floor(awayMin/60);
+    let t = awayHours > 0 ? awayHours + ' ч ' + (awayMin%60) + ' мин' : awayMin > 0 ? awayMin + ' мин ' + (awaySec%60) + ' с' : awaySec + ' с';
+    showPauseModal(t);
+  }
+});
+
+function showSections() {
+  const main = document.getElementById('mainContent');
+  let html = '<h2>📚 Выбери раздел</h2><div class="section-list">';
+  SECTIONS.forEach(s => {
+    const count = TASKS.filter(t => t.section === s.name).length;
+    html += '<div class="section-card" onclick="showSection(\'' + s.name + '\')"><h3>' + s.name + '</h3><div class="count">📝 ' + count + ' задач</div></div>';
+  });
+  html += '<div class="section-card" onclick="showExamList()" style="background:linear-gradient(135deg,var(--warning),#f97316);color:white"><h3>📝 Пробники</h3><div class="count" style="color:white">Доступные пробники</div></div>';
+  html += '</div>';
+  main.innerHTML = html;
+}
+
+function showSection(name) {
+  if (!timerRunning && !examRunning) { toast('⚠ Сначала запусти таймер!'); return; }
+  const tasks = TASKS.filter(t => t.section === name);
+  const main = document.getElementById('mainContent');
+  let html = '<h2>' + name + ' <button class="btn-secondary" onclick="showSections()" style="float:right">← Назад</button></h2>';
+  tasks.forEach(t => {
+    html += '<div class="task-card" onclick="showTask(\'' + t.id + '\')"><div class="meta"><span>#' + t.id + ' · ' + t.sub + '</span></div><div class="question">' + t.q + '</div></div>';
+  });
+  main.innerHTML = html;
+}
+
+function showTask(id) {
+  if (!timerRunning && !examRunning) { toast('⚠ Сначала запусти таймер!'); return; }
+  const task = TASKS.find(t => String(t.id) === String(id));
+  if (!task) return;
+  currentTask = task; taskStartTime = Date.now(); selectedOption = null;
+  const main = document.getElementById('mainContent');
+  let html = '<div class="task-card" style="cursor:default"><div class="meta"><span>' + task.section + ' · #' + task.id + '</span><button class="btn-secondary" onclick="showSection(\'' + task.section + '\')" style="padding:6px 12px;font-size:13px">← Назад</button></div><div class="question">' + task.q + '</div>';
+  if (task.image) html += '<img src="' + task.image + '" class="task-image" onerror="this.style.display=\'none\'">';
+  html += '<div class="options">';
+  task.options.forEach((opt, i) => { html += '<div class="option" onclick="selectOption(' + i + ')">' + String.fromCharCode(1040+i) + ') ' + opt + '</div>'; });
+  html += '</div><div class="task-actions"><button class="btn-primary" onclick="checkAnswer()">✓ Проверить</button></div><div id="feedback" style="margin-top:20px"></div></div>';
+  main.innerHTML = html;
+}
+
+function selectOption(i) {
+  if (document.querySelector('.option.correct')) return;
+  selectedOption = i;
+  document.querySelectorAll('.option').forEach((el, idx) => el.classList.toggle('selected', idx === i));
+}
+
+function checkAnswer() {
+  if (selectedOption === null) { toast('⚠ Выбери вариант'); return; }
+  const correct = selectedOption === currentTask.answer;
+  document.querySelectorAll('.option').forEach((el, idx) => {
+    el.classList.add('disabled');
+    if (idx === currentTask.answer) el.classList.add('correct');
+    else if (idx === selectedOption) el.classList.add('wrong');
+  });
+  const time = Math.floor((Date.now() - taskStartTime)/1000);
+  saveResult({ date: new Date().toLocaleString('ru-RU'), taskId: currentTask.id, section: currentTask.section, sub: currentTask.sub, userAnswer: currentTask.options[selectedOption], correctAnswer: currentTask.options[currentTask.answer], correct: correct, time: time, user: currentUser });
+  const fb = document.getElementById('feedback');
+  let h = correct ? '<div style="padding:16px;background:rgba(22,163,74,.1);border-left:4px solid var(--success);border-radius:8px"><b>✅ Верно!</b></div>' : '<div style="padding:16px;background:rgba(220,38,38,.1);border-left:4px solid var(--danger);border-radius:8px"><b>❌ Неверно.</b> Правильный: <b>' + currentTask.options[currentTask.answer] + '</b></div>';
+  if (currentTask.exp) h += '<div class="solution-box"><b>📖 Решение:</b><br><br>' + currentTask.exp + '</div>';
+  fb.innerHTML = h;
+}
+
+function showStats() {
+  const results = getResults(); const main = document.getElementById('mainContent');
+  const total = results.length, correct = results.filter(r => r.correct).length;
+  const accuracy = total ? Math.round(correct/total*100) : 0;
+  let html = '<h2>📊 Статистика <button class="btn-secondary" onclick="showSections()" style="float:right">← Назад</button></h2><div class="stats-grid"><div class="stat-card"><div class="value">' + total + '</div><div class="label">Решено</div></div><div class="stat-card"><div class="value">' + correct + '</div><div class="label">Правильных</div></div><div class="stat-card"><div class="value">' + accuracy + '%</div><div class="label">Точность</div></div><div class="stat-card"><div class="value">' + Math.floor(timerSeconds/60) + ' мин</div><div class="label">Время</div></div></div>';
+  if (results.length > 0) {
+    html += '<div style="overflow-x:auto"><table><thead><tr><th>Дата</th><th>Задача</th><th>Ответ</th><th>Результат</th><th>Время</th></tr></thead><tbody>';
+    results.slice().reverse().forEach(r => { html += '<tr><td>' + r.date + '</td><td>#' + r.taskId + '</td><td>' + r.userAnswer + '</td><td>' + (r.correct?'✅':'❌') + '</td><td>' + r.time + ' с</td></tr>'; });
+    html += '</tbody></table></div>';
+  }
+  main.innerHTML = html;
+}
+
+function showSettings() { document.getElementById('settingsModal').classList.add('show'); }
+function closeSettings() { document.getElementById('settingsModal').classList.remove('show'); }
+
+function applyTheme(theme) {
+  userTheme = theme;
+  if (theme === 'light') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', theme);
+  document.querySelectorAll('.theme-btn').forEach(x => x.classList.remove('active'));
+  const active = document.querySelector('.theme-btn[data-t="' + theme + '"]');
+  if (active) active.classList.add('active');
+  saveUserData();
+}
+document.querySelectorAll('.theme-btn').forEach(b => { b.onclick = () => applyTheme(b.dataset.t); });
+document.querySelectorAll('#fontSizeOptions .setting-btn').forEach(btn => { btn.onclick = () => { userFontSize = parseInt(btn.dataset.size); applyTextSettings(); saveUserData(); }; });
+document.querySelectorAll('#lineHeightOptions .setting-btn').forEach(btn => { btn.onclick = () => { userLineHeight = parseFloat(btn.dataset.line); applyTextSettings(); saveUserData(); }; });
+document.querySelectorAll('#fontFamilyOptions .setting-btn').forEach(btn => { btn.onclick = () => { userFontFamily = btn.dataset.font; applyTextSettings(); saveUserData(); }; });
+
+function showExamList() {
+  const main = document.getElementById('mainContent');
+  const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
+  const userExams = assigned[currentUser] || [];
+  const completed = JSON.parse(localStorage.getItem('completed_exams_' + currentUser) || '[]');
+  let html = '<h2>📝 Пробники <button class="btn-secondary" onclick="showSections()" style="float:right">← Назад</button></h2>';
+  if (userExams.length === 0) {
+    html += '<div class="task-card" style="text-align:center;padding:40px"><p style="color:var(--muted)">У тебя пока нет пробников. Админ должен выдать.</p></div>';
+  } else {
+    userExams.forEach(examId => {
+      const done = completed.includes(examId);
+      html += '<div class="task-card" style="' + (done ? 'opacity:0.6;' : '') + '" onclick="' + (done ? '' : 'startExam(\'' + examId + '\')') + '"><div class="meta"><span>📝 Пробник №' + examId + '</span>' + (done ? '<span style="color:var(--success)">✅ Пройден</span>' : '<span style="color:var(--accent)">▶ Начать</span>') + '</div><div class="question">26 задач · 3 часа 55 минут</div></div>';
+    });
+  }
+  main.innerHTML = html;
+}
+
+function startExam(examId) {
+  if (!timerRunning) { toast('⚠ Сначала запусти таймер!'); return; }
+  if (confirm('Начать пробник №' + examId + '?\n\n⏱ 3 часа 55 минут.\n⚠ Пауза невозможна.\n🎯 Одна попытка.')) {
+    currentExamId = examId; currentExamTaskNum = 1;
+    examTimeLeft = 3*3600 + 55*60;
+    examRunning = true; timerRunning = false; examAnswers = {};
+    updateTimerDisplay(); showExamTask(1); startExamTimer();
+  }
+}
+
+function startExamTimer() {
+  if (examTimer) clearInterval(examTimer);
+  examTimer = setInterval(() => {
+    examTimeLeft--;
+    const h = Math.floor(examTimeLeft/3600);
+    const m = Math.floor((examTimeLeft%3600)/60);
+    const s = examTimeLeft%60;
+    document.getElementById('timer').textContent = h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+    document.getElementById('timer').classList.remove('paused');
+    if (examTimeLeft <= 0) finishExam(currentExamId);
+  }, 1000);
+}
+
+function saveCurrentExamAnswer() {
+  if (!currentExamId) return;
+  const task = EXAM_TASKS.find(t => t.id === currentExamTaskNum);
+  if (!task) return;
+  if (task.type === 'short') {
+    const input = document.getElementById('examAnswer');
+    if (input) {
+      const val = input.value.trim();
+      if (val) examAnswers[currentExamTaskNum] = { answer: val, type: 'short' };
+      else if (!examAnswers[currentExamTaskNum]) examAnswers[currentExamTaskNum] = { answer: '', type: 'short', skipped: true };
+    }
+  } else {
+    const textarea = document.getElementById('examEssay');
+    if (textarea) {
+      const val = textarea.value.trim();
+      if (val) examAnswers[currentExamTaskNum] = { answer: val, type: 'essay' };
+      else if (!examAnswers[currentExamTaskNum]) examAnswers[currentExamTaskNum] = { answer: '', type: 'essay', skipped: true };
+    }
+  }
+}
+
+function showExamTask(taskNum) {
+  saveCurrentExamAnswer();
+  currentExamTaskNum = taskNum;
+  const task = EXAM_TASKS.find(t => t.id === taskNum);
+  if (!task) return;
+  currentTask = task;
+  const main = document.getElementById('mainContent');
+  const h = Math.floor(examTimeLeft/3600);
+  const m = Math.floor((examTimeLeft%3600)/60);
+  const s = examTimeLeft%60;
+  let html = '<div class="exam-timer">⏱ Осталось: ' + h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0') + '</div>';
+  html += '<div class="exam-layout"><div class="exam-panel"><h3>📋 Задания</h3><div class="task-grid">';
+  for (let i = 1; i <= 26; i++) {
+    let cls = 'task-num-btn';
+    if (i === taskNum) cls += ' current';
+    else if (examAnswers[i]) {
+      if (examAnswers[i].skipped) cls += ' skipped';
+      else cls += (examAnswers[i].type === 'essay' ? ' essay-answered' : ' answered');
+    }
+    html += '<div class="' + cls + '" onclick="showExamTask(' + i + ')">' + i + '</div>';
+  }
+  html += '</div><div class="exam-nav-hint"><kbd>Ctrl+Z</kbd> — назад<br><kbd>Enter</kbd> — ответить</div></div>';
+  html += '<div class="exam-content"><div class="task-card" style="cursor:default"><div class="meta"><span>Пробник №' + currentExamId + ' · Задача ' + taskNum + ' из 26</span></div><div class="question">' + task.q + '</div>';
+  if (task.type === 'short') {
+    const saved = examAnswers[taskNum] ? examAnswers[taskNum].answer : '';
+    html += '<input type="text" class="answer-input" id="examAnswer" placeholder="Введи ответ" value="' + saved.replace(/"/g,'&quot;') + '">';
+    html += '<div class="task-actions"><button class="btn-primary" onclick="submitExamAnswer()">✓ Ответить</button>';
+    if (taskNum > 1) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum-1) + ')">← Назад</button>';
+    if (taskNum < 26) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum+1) + ')">Вперёд →</button>';
+    html += '<button class="btn-danger" onclick="finishExam(\'' + currentExamId + '\')">🏁 Завершить</button></div>';
+  } else {
+    const saved = examAnswers[taskNum] ? examAnswers[taskNum].answer : '';
+    html += '<textarea class="essay-input" id="examEssay" placeholder="Напиши решение...">' + saved.replace(/</g,'&lt;') + '</textarea>';
+    html += '<div class="task-actions"><button class="btn-primary" onclick="submitExamEssay()">✓ Ответить</button>';
+    if (taskNum > 1) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum-1) + ')">← Назад</button>';
+    if (taskNum < 26) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum+1) + ')">Вперёд →</button>';
+    html += '<button class="btn-danger" onclick="finishExam(\'' + currentExamId + '\')">🏁 Завершить</button></div>';
+  }
+  html += '</div></div></div>';
+  main.innerHTML = html;
+  setTimeout(() => {
+    const el = document.getElementById(task.type === 'short' ? 'examAnswer' : 'examEssay');
+    if (el) el.focus();
+  }, 50);
+}
+
+function submitExamAnswer() {
+  const input = document.getElementById('examAnswer');
+  if (!input) return;
+  const answer = input.value.trim();
+  if (!answer) { toast('⚠ Введи ответ!'); return; }
+  const task = EXAM_TASKS.find(t => t.id === currentExamTaskNum);
+  const norm = s => String(s).toLowerCase().replace(/\s/g,'').replace(',','.');
+  const correct = norm(answer) === norm(task.answer);
+  examAnswers[currentExamTaskNum] = { answer, type: 'short', correct };
+  toast(correct ? '✅ Верно!' : '❌ Неверно. Правильный: ' + task.answer);
+  if (currentExamTaskNum < 26) showExamTask(currentExamTaskNum + 1);
+}
+
+function submitExamEssay() {
+  const textarea = document.getElementById('examEssay');
+  if (!textarea) return;
+  const essay = textarea.value.trim();
+  if (!essay) { toast('⚠ Напиши решение!'); return; }
+  examAnswers[currentExamTaskNum] = { answer: essay, type: 'essay' };
+  toast('✅ Сохранено!');
+  if (currentExamTaskNum < 26) showExamTask(currentExamTaskNum + 1);
+}
+
+function finishExam(examId) {
+  saveCurrentExamAnswer();
+  if (examTimer) clearInterval(examTimer);
+  examRunning = false; timerRunning = true; lastActivity = Date.now(); updateTimerDisplay();
+  const results = [];
+  for (const taskNum in examAnswers) {
+    results.push({
+      taskNum: parseInt(taskNum),
+      answer: examAnswers[taskNum].answer,
+      correct: examAnswers[taskNum].correct || null,
+      type: examAnswers[taskNum].type,
+      skipped: examAnswers[taskNum].skipped || false,
+      date: new Date().toLocaleString('ru-RU')
+    });
+  }
+  const all = JSON.parse(localStorage.getItem('exam_results_' + currentUser) || '{}');
+  all[examId] = results;
+  localStorage.setItem('exam_results_' + currentUser, JSON.stringify(all));
+  DB.set('examResults/' + currentUser, all);
+  const completed = JSON.parse(localStorage.getItem('completed_exams_' + currentUser) || '[]');
+  if (!completed.includes(examId)) {
+    completed.push(examId);
+    localStorage.setItem('completed_exams_' + currentUser, JSON.stringify(completed));
+    DB.set('completedExams/' + currentUser, completed);
+  }
+  toast('🏁 Пробник завершён!');
+  showExamList();
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && examRunning && document.activeElement && document.activeElement.tagName !== 'BUTTON') {
+    const task = EXAM_TASKS.find(t => t.id === currentExamTaskNum);
+    if (task) { if (task.type === 'short') submitExamAnswer(); else submitExamEssay(); }
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && examRunning) {
+    e.preventDefault();
+    if (currentExamTaskNum > 1) showExamTask(currentExamTaskNum - 1);
+    return;
+  }
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'chatInput') sendChatMessage();
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'adminChatInput') sendAdminChatMessage();
+});
+
+function updateMessageBadge() {
+  const messages = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  const unread = messages.filter(m => !m.read).length;
+  const badge = document.getElementById('msgBadge');
+  if (unread > 0) { badge.textContent = unread; badge.style.display = 'flex'; }
+  else badge.style.display = 'none';
+}
+
+function renderMessages() {
+  const messages = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  const list = document.getElementById('messagesList');
+  if (messages.length === 0) {
+    list.innerHTML = '<p style="text-align:center;color:var(--muted);padding:20px">Сообщений пока нет</p>';
+  } else {
+    list.innerHTML = messages.map(m => {
+      const isAdmin = m.from === 'Админ';
+      return '<div class="chat-message ' + (isAdmin ? 'admin' : 'student') + '"><div class="meta">' + m.from + ' · ' + m.date + '</div><div>' + m.text + '</div></div>';
+    }).join('');
+  }
+  list.scrollTop = list.scrollHeight;
+}
+
+function showMessages() {
+  const messages = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  messages.forEach(m => m.read = true);
+  localStorage.setItem('messages_' + currentUser, JSON.stringify(messages));
+  DB.set('messages/' + currentUser, messages);
+  updateMessageBadge();
+  renderMessages();
+  document.getElementById('messagesModal').classList.add('show');
+}
+
+function sendChatMessage() {
+  const text = document.getElementById('chatInput').value.trim();
+  if (!text) return;
+  const msg = { from: currentUser, to: 'Админ', text, date: new Date().toLocaleString('ru-RU'), read: false };
+  const userMsgs = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  userMsgs.push(msg);
+  localStorage.setItem('messages_' + currentUser, JSON.stringify(userMsgs));
+  DB.set('messages/' + currentUser, userMsgs);
+  const adminMsgs = JSON.parse(localStorage.getItem('messages_Админ') || '[]');
+  adminMsgs.push(msg);
+  localStorage.setItem('messages_Админ', JSON.stringify(adminMsgs));
+  DB.set('messages/Админ', adminMsgs);
+  document.getElementById('chatInput').value = '';
+  renderMessages();
+}
+
+function closeMessages() { document.getElementById('messagesModal').classList.remove('show'); }
+
+function renderAdminContent() {
+  const content = document.getElementById('adminContent');
+  let html = '<h3 style="margin-bottom:16px">👥 Все пользователи</h3>';
+  for (const username in USERS) {
+    if (username === 'Админ') continue;
+    const userData = JSON.parse(localStorage.getItem('physics_' + username) || '{}');
+    const userResults = JSON.parse(localStorage.getItem('results_' + username) || '[]');
+    const examResults = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
+    const timer = userData.timer || 0;
+    const total = userResults.length;
+    const correct = userResults.filter(r => r.correct).length;
+    const accuracy = total ? Math.round(correct/total*100) : 0;
+    const completedExams = Object.keys(examResults).length;
+    html += '<div class="admin-user-card"><h3>👤 ' + username + '</h3><div class="stats"><div class="stat">⏱ <strong>' + Math.floor(timer/60) + ' мин</strong></div><div class="stat">📝 <strong>' + total + '</strong></div><div class="stat">✅ <strong>' + accuracy + '%</strong></div><div class="stat">🏁 <strong>' + completedExams + '</strong></div></div><div class="admin-actions"><button class="btn-primary" onclick="openChat(\'' + username + '\')">💬 Чат</button><button class="btn-secondary" onclick="assignExam(\'' + username + '\')">📝 Выдать пробник</button><button class="btn-secondary" onclick="viewExamResults(\'' + username + '\')">📊 Результаты</button><button class="btn-secondary" onclick="showExamReview(\'' + username + '\')">📋 С ответами</button></div></div>';
+  }
+  content.innerHTML = html;
+}
+
+function showAdminPanel() {
+  if (userRole !== 'admin') return;
+  renderAdminContent();
+  document.getElementById('adminModal').classList.add('show');
+}
+
+function closeAdmin() { document.getElementById('adminModal').classList.remove('show'); }
+
+function openChat(username) {
+  currentRecipient = username;
+  document.getElementById('chatRecipient').textContent = username;
+  closeAdmin();
+  renderAdminChat(username);
+  document.getElementById('chatModal').classList.add('show');
+}
+
+function renderAdminChat(username) {
+  const userMsgs = JSON.parse(localStorage.getItem('messages_' + username) || '[]');
+  const list = document.getElementById('adminChatList');
+  if (userMsgs.length === 0) {
+    list.innerHTML = '<p style="text-align:center;color:var(--muted);padding:20px">Сообщений пока нет</p>';
+  } else {
+    list.innerHTML = userMsgs.map(m => {
+      const isAdmin = m.from === 'Админ';
+      return '<div class="chat-message ' + (isAdmin ? 'admin' : 'student') + '"><div class="meta">' + m.from + ' · ' + m.date + '</div><div>' + m.text + '</div></div>';
+    }).join('');
+  }
+  list.scrollTop = list.scrollHeight;
+}
+
+function sendAdminChatMessage() {
+  const text = document.getElementById('adminChatInput').value.trim();
+  if (!text || !currentRecipient) return;
+  const msg = { from: 'Админ', to: currentRecipient, text, date: new Date().toLocaleString('ru-RU'), read: false };
+  const userMsgs = JSON.parse(localStorage.getItem('messages_' + currentRecipient) || '[]');
+  userMsgs.push(msg);
+  localStorage.setItem('messages_' + currentRecipient, JSON.stringify(userMsgs));
+  DB.set('messages/' + currentRecipient, userMsgs);
+  document.getElementById('adminChatInput').value = '';
+  renderAdminChat(currentRecipient);
+  toast('✅ Отправлено!');
+}
+
+function closeAdminChat() {
+  document.getElementById('chatModal').classList.remove('show');
+  currentRecipient = null;
+}
+
+function assignExam(username) {
+  const examId = prompt('Номер пробника (например: 1):');
+  if (!examId) return;
+  const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
+  if (!assigned[username]) assigned[username] = [];
+  if (assigned[username].includes(examId)) { toast('⚠ Уже выдан!'); return; }
+  assigned[username].push(examId);
+  localStorage.setItem('assigned_exams', JSON.stringify(assigned));
+  DB.set('assignedExams/' + username, assigned[username]);
+  toast('✅ Пробник №' + examId + ' выдан ' + username + '!');
+}
+
+function viewExamResults(username) {
+  const examResults = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
+  const content = document.getElementById('adminContent');
+  let html = '<h3 style="margin-bottom:16px">📊 Результаты: ' + username + ' <button class="btn-secondary" onclick="renderAdminContent()" style="float:right">← Назад</button></h3>';
+  if (Object.keys(examResults).length === 0) {
+    html += '<div class="task-card" style="text-align:center;padding:40px"><p style="color:var(--muted)">Пробники не проходили.</p></div>';
+  } else {
+    for (const examId in examResults) {
+      const results = examResults[examId];
+      const shortCorrect = results.filter(r => r.type === 'short' && r.correct).length;
+      const shortTotal = results.filter(r => r.type === 'short').length;
+      const essayCount = results.filter(r => r.type === 'essay').length;
+      const skipped = results.filter(r => r.skipped).length;
+      html += '<div class="admin-user-card"><h3>📝 Пробник №' + examId + '</h3><div class="stats"><div class="stat">Краткие: <strong>' + shortCorrect + '/' + shortTotal + '</strong></div><div class="stat">Развёрнутые: <strong>' + essayCount + '</strong></div><div class="stat">Пропущено: <strong style="color:var(--danger)">' + skipped + '</strong></div></div><div style="max-height:300px;overflow-y:auto;margin-top:12px">';
+      results.forEach(r => {
+        const status = r.type === 'short' ? (r.correct ? '✅' : (r.skipped ? '⚪' : '❌')) : '📝';
+        html += '<div style="padding:10px;background:var(--bg);border-radius:8px;margin-bottom:8px;border-left:3px solid ' + (r.correct ? 'var(--success)' : (r.skipped ? 'var(--border)' : 'var(--danger)')) + '"><strong>Задача ' + r.taskNum + ':</strong> ' + status + '<br><em style="color:var(--muted)">Ответ:</em> ' + (r.answer || '—') + '</div>';
+      });
+      html += '</div></div>';
+    }
+  }
+  content.innerHTML = html;
+}
+
+function showExamReview(username) {
+  document.getElementById('examReviewTitle').textContent = '📋 Пробник №1 — задачи с ответами';
+  const content = document.getElementById('examReviewContent');
+  let html = '<p style="margin-bottom:16px;color:var(--muted);font-size:14px">Пользователь: <strong>' + username + '</strong></p>';
+  EXAM_TASKS.forEach(task => {
+    html += '<div class="exam-review-task"><div class="task-header"><span class="task-number">Задача №' + task.id + '</span><span class="task-type">' + (task.type === 'essay' ? '📝 Развёрнутый' : '🔢 Краткий') + '</span></div><div class="question" style="line-height:1.7;margin-bottom:12px">' + task.q + '</div><div class="correct-answer-box"><strong>✅ Правильный ответ:</strong> ' + task.answer + '</div>';
+    const examResults = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
+    for (const examId in examResults) {
+      const ua = examResults[examId].find(r => r.taskNum === task.id);
+      if (ua) {
+        html += '<div class="student-answer-box"><strong>👤 Ответ ' + username + ':</strong> ' + (ua.answer || '—') + (task.type === 'short' ? ' <span style="color:' + (ua.correct ? 'var(--success)' : 'var(--danger)') + ';font-weight:700">' + (ua.correct ? '✅' : '❌') + '</span>' : '') + '</div>';
+        break;
+      }
+    }
+    html += '</div>';
+  });
+  content.innerHTML = html;
+  document.getElementById('examReviewModal').classList.add('show');
+}
+
+function closeExamReview() { document.getElementById('examReviewModal').classList.remove('show'); }
+
+let toastTimeout;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+document.getElementById('passwordInput').addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
+</script>
+</body>
+</html>
