@@ -3,535 +3,669 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Физика ЕГЭ — Онлайн-тренажёр ФИПИ</title>
+<title>Физика ЕГЭ — Тренажёр ФИПИ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
 <style>
-  :root {
-    --bg: #f8fafc;
-    --fg: #1e293b;
-    --accent: #2563eb;
-    --accent-hover: #1d4ed8;
-    --card: #ffffff;
-    --border: #e2e8f0;
-    --success: #16a34a;
-    --danger: #dc2626;
-    --warning: #f59e0b;
-    --muted: #64748b;
-    --shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
-    --shadow-lg: 0 10px 15px -3px rgba(0,0,0,0.1);
-    --font-size-base: 16px;
-    --line-height-base: 1.6;
-    --font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
-  }
-  [data-theme="dark"] {
-    --bg: #0f172a; --fg: #f1f5f9; --card: #1e293b;
-    --border: #334155; --accent: #60a5fa; --accent-hover: #3b82f6; --muted: #94a3b8;
-  }
-  [data-theme="green"] {
-    --bg: #dcfce7; --fg: #14532d; --card: #ffffff;
-    --border: #86efac; --accent: #16a34a;
-  }
-  [data-theme="pink"] {
-    --bg: #fce7f3; --fg: #831843; --card: #ffffff;
-    --border: #f9a8d4; --accent: #db2777;
-  }
-  [data-theme="red"] {
-    --bg: #fee2e2; --fg: #7f1d1d; --card: #ffffff;
-    --border: #fca5a5; --accent: #dc2626;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: var(--font-family-base);
-    font-size: var(--font-size-base);
-    line-height: var(--line-height-base);
-    background: var(--bg);
-    color: var(--fg);
-    min-height: 100vh;
-    transition: background .3s, color .3s;
-  }
-  #loginScreen {
-    display: flex; align-items: center; justify-content: center;
-    min-height: 100vh; padding: 20px;
-    background: linear-gradient(135deg, var(--accent), var(--accent-hover));
-  }
-  .login-box {
-    background: var(--card); padding: 40px; border-radius: 16px;
-    box-shadow: var(--shadow-lg); width: 100%; max-width: 400px;
-  }
-  .login-box h1 { margin-bottom: 8px; text-align: center; font-size: 1.75em; }
-  .login-box .sub { text-align: center; color: var(--muted); margin-bottom: 24px; font-size: 0.875em; }
-  .login-box label { display: block; margin-top: 12px; margin-bottom: 4px; font-weight: 600; font-size: 0.875em; }
-  .login-box input {
-    width: 100%; padding: 12px 14px; border: 1px solid var(--border);
-    border-radius: 8px; background: var(--bg); color: var(--fg);
-    font-size: 1em; font-family: inherit;
-  }
-  .login-box input:focus { outline: none; border-color: var(--accent); }
-  .login-box button {
-    width: 100%; padding: 14px; margin-top: 20px;
-    background: var(--accent); color: white; border: none;
-    border-radius: 8px; font-size: 1em; font-weight: 600;
-    cursor: pointer; font-family: inherit;
-  }
-  .login-error {
-    color: var(--danger); margin-top: 12px; text-align: center;
-    min-height: 20px; font-weight: 600; font-size: 0.875em;
-  }
-  #app { display: none; min-height: 100vh; flex-direction: column; }
-  header {
-    background: var(--card); border-bottom: 1px solid var(--border);
-    padding: 14px 20px; display: flex; align-items: center;
-    justify-content: space-between; flex-wrap: wrap; gap: 12px;
-    position: sticky; top: 0; z-index: 10; box-shadow: var(--shadow);
-  }
-  .header-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-  .header-left strong { font-size: 1.125em; }
-  #userName { color: var(--muted); font-size: 0.875em; }
-  #adminBadge {
-    background: var(--warning); color: white; padding: 3px 10px;
-    border-radius: 12px; font-size: 0.6875em; font-weight: 700;
-  }
-  #syncStatus {
-    font-size: 0.75em; color: var(--muted); padding: 4px 10px;
-    border-radius: 12px; background: var(--bg); border: 1px solid var(--border);
-  }
-  #syncStatus.online { color: var(--success); border-color: var(--success); }
-  #syncStatus.offline { color: var(--danger); border-color: var(--danger); }
-  .timer-group { display: flex; align-items: center; gap: 10px; }
-  .timer {
-    font-family: 'SF Mono', Monaco, 'Consolas', monospace;
-    font-size: 1.375em; font-weight: 700; padding: 8px 14px;
-    background: var(--bg); border-radius: 8px;
-    border: 1px solid var(--border); min-width: 110px; text-align: center;
-  }
-  .timer.paused { opacity: 0.5; text-decoration: line-through; color: var(--muted); }
-  .timer-btn {
-    padding: 8px 16px; font-size: 1em; border: none;
-    border-radius: 8px; cursor: pointer; background: var(--success);
-    color: white; font-weight: 700; min-width: 50px; font-family: inherit;
-  }
-  .timer-btn.paused { background: var(--danger); }
-  .timer-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  header button {
-    padding: 8px 14px; background: var(--accent); color: white;
-    border: none; border-radius: 8px; cursor: pointer;
-    font-size: 0.875em; font-weight: 500;
-    position: relative; font-family: inherit;
-  }
-  header button.secondary {
-    background: var(--card); color: var(--fg); border: 1px solid var(--border);
-  }
-  .notification-badge {
-    position: absolute; top: -6px; right: -6px;
-    background: var(--danger); color: white; border-radius: 50%;
-    width: 22px; height: 22px; font-size: 0.6875em;
-    display: flex; align-items: center; justify-content: center;
-    font-weight: 700; border: 2px solid var(--card);
-  }
-  main { padding: 24px 20px; max-width: 1200px; margin: 0 auto; flex: 1; }
-  h2 { font-size: 1.5em; margin-bottom: 20px; font-weight: 700; }
-  h3 { font-size: 1.125em; font-weight: 600; }
-  .section-list {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-    gap: 16px; margin-bottom: 24px;
-  }
-  .section-card {
-    background: var(--card); padding: 20px; border-radius: 12px;
-    border: 1px solid var(--border); cursor: pointer; box-shadow: var(--shadow);
-  }
-  .section-card:hover { transform: translateY(-3px); border-color: var(--accent); }
-  .section-card h3 { margin-bottom: 8px; }
-  .section-card .count { font-size: 0.8125em; color: var(--muted); }
-  .task-card {
-    background: var(--card); padding: 24px; border-radius: 12px;
-    border: 1px solid var(--border); margin-bottom: 16px;
-    cursor: pointer; box-shadow: var(--shadow);
-  }
-  .task-card .meta {
-    font-size: 0.8125em; color: var(--muted); margin-bottom: 12px;
-    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-  }
-  .task-card .question {
-    font-size: 1em; line-height: 1.7; margin-bottom: 16px; white-space: pre-wrap;
-  }
-  .task-image {
-    max-width: 100%; border-radius: 10px; margin: 16px 0;
-    border: 1px solid var(--border); display: block;
-  }
-  .options { display: flex; flex-direction: column; gap: 10px; }
-  .option {
-    padding: 14px 16px; background: var(--bg);
-    border: 2px solid var(--border); border-radius: 10px;
-    cursor: pointer; font-size: 0.9375em; line-height: 1.5; font-family: inherit;
-  }
-  .option.selected { border-color: var(--accent); background: rgba(37,99,235,0.08); }
-  .option.correct { border-color: var(--success); background: rgba(22,163,74,0.1); }
-  .option.wrong { border-color: var(--danger); background: rgba(220,38,38,0.1); }
-  .option.disabled { pointer-events: none; }
-  .task-actions { display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap; }
-  .task-actions button {
-    padding: 12px 20px; border: none; border-radius: 8px;
-    cursor: pointer; font-size: 0.875em; font-weight: 600; font-family: inherit;
-  }
-  .btn-primary { background: var(--accent); color: white; }
-  .btn-secondary { background: var(--card); color: var(--fg); border: 1px solid var(--border) !important; }
-  .btn-danger { background: var(--danger); color: white; }
-  .solution-box {
-    margin-top: 20px; padding: 20px; background: var(--bg);
-    border-left: 4px solid var(--accent); border-radius: 10px;
-    font-size: 0.9375em; line-height: 1.7; white-space: pre-wrap;
-    max-height: 500px; overflow-y: auto;
-  }
-  .toast {
-    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
-    background: var(--card); border: 1px solid var(--border);
-    padding: 14px 24px; border-radius: 10px; box-shadow: var(--shadow-lg);
-    z-index: 100; display: none; max-width: 90%;
-    text-align: center; font-family: inherit;
-  }
-  .toast.show { display: block; }
-  .modal {
-    display: none; position: fixed; inset: 0;
-    background: rgba(0,0,0,0.5); z-index: 50;
-    align-items: center; justify-content: center; padding: 20px;
-  }
-  .modal.show { display: flex; }
-  .modal-content {
-    background: var(--card); padding: 28px; border-radius: 14px;
-    max-width: 420px; width: 100%; max-height: 90vh; overflow-y: auto;
-  }
-  .modal-content.wide { max-width: 900px; }
-  .modal-content h2 { margin-bottom: 20px; font-size: 1.375em; }
-  .theme-options { display: flex; gap: 12px; flex-wrap: wrap; margin: 16px 0; }
-  .theme-btn {
-    width: 56px; height: 56px; border-radius: 50%;
-    border: 3px solid var(--border); cursor: pointer;
-  }
-  .theme-btn.active { border-color: var(--accent); transform: scale(1.15); }
-  .theme-btn[data-t="light"] { background: #fff; }
-  .theme-btn[data-t="dark"] { background: #0f172a; }
-  .theme-btn[data-t="green"] { background: #dcfce7; }
-  .theme-btn[data-t="pink"] { background: #fce7f3; }
-  .theme-btn[data-t="red"] { background: #fee2e2; }
-  .text-settings-section {
-    margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);
-  }
-  .text-settings-section h3 { margin-bottom: 12px; font-size: 1em; }
-  .text-settings-section .setting-group { margin-bottom: 16px; }
-  .text-settings-section .setting-label {
-    font-size: 0.8125em; color: var(--muted);
-    margin-bottom: 8px; display: block; font-weight: 600;
-  }
-  .text-settings-section .setting-options { display: flex; gap: 8px; flex-wrap: wrap; }
-  .text-settings-section .setting-btn {
-    padding: 8px 14px; background: var(--bg);
-    border: 2px solid var(--border); border-radius: 8px;
-    cursor: pointer; font-size: 0.8125em; font-family: inherit; color: var(--fg);
-  }
-  .text-settings-section .setting-btn.active {
-    background: var(--accent); color: white; border-color: var(--accent);
-  }
-  .text-settings-section .reset-btn {
-    margin-top: 12px; padding: 8px 16px; background: transparent;
-    color: var(--muted); border: 1px dashed var(--border);
-    border-radius: 8px; cursor: pointer; font-size: 0.8125em;
-    font-family: inherit; width: 100%;
-  }
-  .pause-modal-content { text-align: center; padding: 32px; }
-  .pause-modal-content .icon { font-size: 4.5em; margin-bottom: 16px; }
-  .pause-modal-content .resume-btn {
-    padding: 14px 36px; font-size: 1.125em;
-    background: var(--success); color: white; border: none;
-    border-radius: 10px; cursor: pointer; font-weight: 700; font-family: inherit;
-  }
-  .pause-modal-content .skip-btn {
-    display: block; margin: 16px auto 0; padding: 10px 20px;
-    background: transparent; color: var(--fg);
-    border: 1px solid var(--border); border-radius: 8px;
-    cursor: pointer; font-size: 0.875em; font-family: inherit;
-  }
-  .admin-user-card {
-    background: var(--card); padding: 20px; border-radius: 12px;
-    border: 1px solid var(--border); margin-bottom: 16px; box-shadow: var(--shadow);
-  }
-  .admin-user-card h3 { margin-bottom: 12px; color: var(--accent); }
-  .admin-user-card .stats { display: flex; gap: 24px; margin: 14px 0; flex-wrap: wrap; }
-  .admin-user-card .stat { font-size: 0.875em; }
-  .admin-user-card .stat strong { color: var(--accent); }
-  .admin-actions {
-    display: flex; gap: 10px; flex-wrap: wrap;
-    margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border);
-  }
-  .chat-container {
-    max-height: 420px; overflow-y: auto; margin: 16px 0;
-    padding: 16px; background: var(--bg); border-radius: 10px;
-    border: 1px solid var(--border);
-  }
-  .chat-message {
-    margin-bottom: 14px; padding: 12px 14px;
-    border-radius: 12px; max-width: 80%; line-height: 1.5;
-  }
-  .chat-message.admin {
-    background: var(--accent); color: white; margin-left: auto;
-  }
-  .chat-message.student {
-    background: var(--card); border: 1px solid var(--border);
-  }
-  .chat-message .meta { font-size: 0.6875em; opacity: 0.7; margin-bottom: 6px; }
-  .chat-input-group { display: flex; gap: 10px; margin-top: 14px; }
-  .chat-input-group input {
-    flex: 1; padding: 12px; border: 1px solid var(--border);
-    border-radius: 8px; background: var(--bg); color: var(--fg);
-    font-size: 0.9375em; font-family: inherit;
-  }
-  .exam-timer {
-    font-size: 1.625em; font-weight: 700; color: var(--danger);
-    padding: 14px; background: rgba(220,38,38,0.08);
-    border-radius: 10px; text-align: center; margin: 16px 0;
-    border: 1px solid rgba(220,38,38,0.2);
-  }
-  .exam-layout { display: flex; gap: 20px; }
-  .exam-panel { width: 240px; flex-shrink: 0; }
-  .exam-panel h3 {
-    margin-bottom: 14px; font-size: 1em;
-    padding-bottom: 10px; border-bottom: 2px solid var(--border);
-  }
-  .task-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .task-num-btn {
-    padding: 10px 4px; border: 2px solid var(--border);
-    border-radius: 8px; background: var(--bg); color: var(--fg);
-    cursor: pointer; font-size: 0.875em; font-weight: 700;
-    text-align: center; font-family: inherit;
-  }
-  .task-num-btn.current { border-color: var(--accent); background: var(--accent); color: white; }
-  .task-num-btn.answered {
-    border-color: var(--success); background: rgba(22,163,74,0.15); color: var(--success);
-  }
-  .task-num-btn.answered.current { background: var(--accent); color: white; }
-  .task-num-btn.essay-answered {
-    border-color: var(--warning); background: rgba(245,158,11,0.15); color: var(--warning);
-  }
-  .task-num-btn.skipped {
-    border-color: var(--danger); background: rgba(220,38,38,0.15); color: var(--danger);
-  }
-  .exam-content { flex: 1; min-width: 0; }
-  .exam-nav-hint {
-    font-size: 0.75em; color: var(--muted); margin-top: 16px;
-    padding: 12px; background: var(--bg); border-radius: 8px;
-    border: 1px solid var(--border); line-height: 1.8;
-  }
-  .exam-nav-hint kbd {
-    background: var(--card); padding: 3px 8px; border-radius: 5px;
-    border: 1px solid var(--border); font-family: monospace;
-    font-size: 0.9375em; font-weight: 600;
-  }
-  .answer-input {
-    width: 100%; padding: 14px; border: 2px solid var(--border);
-    border-radius: 10px; background: var(--bg); color: var(--fg);
-    font-size: 1.0625em; margin: 14px 0; font-family: inherit;
-  }
-  .essay-input {
-    width: 100%; padding: 14px; border: 2px solid var(--border);
-    border-radius: 10px; background: var(--bg); color: var(--fg);
-    font-size: 0.9375em; margin: 14px 0; resize: vertical;
-    min-height: 180px; font-family: inherit; line-height: 1.6;
-  }
-  .stats-grid {
-    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 14px; margin-bottom: 24px;
-  }
-  .stat-card {
-    background: var(--card); padding: 20px; border-radius: 12px;
-    border: 1px solid var(--border); text-align: center;
-  }
-  .stat-card .value { font-size: 2em; font-weight: 700; color: var(--accent); }
-  .stat-card .label { font-size: 0.8125em; color: var(--muted); margin-top: 6px; }
-  table {
-    width: 100%; border-collapse: collapse;
-    background: var(--card); border-radius: 10px;
-    overflow: hidden; font-size: 0.875em;
-  }
-  th, td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border); }
-  th {
-    background: var(--bg); font-weight: 700;
-    font-size: 0.8125em; text-transform: uppercase; color: var(--muted);
-  }
-  .exam-review-task {
-    background: var(--bg); padding: 20px; border-radius: 10px;
-    border: 1px solid var(--border); margin-bottom: 16px;
-  }
-  .exam-review-task .task-header {
-    display: flex; justify-content: space-between; align-items: center;
-    margin-bottom: 12px; padding-bottom: 10px;
-    border-bottom: 2px solid var(--border);
-  }
-  .exam-review-task .task-number { font-weight: 700; font-size: 1em; color: var(--accent); }
-  .exam-review-task .task-type {
-    font-size: 0.75em; padding: 4px 10px; border-radius: 12px;
-    background: var(--card); border: 1px solid var(--border);
-  }
-  .exam-review-task .correct-answer-box {
-    margin-top: 14px; padding: 14px;
-    background: rgba(22,163,74,0.08); border-left: 4px solid var(--success);
-    border-radius: 8px; font-size: 0.9375em; line-height: 1.6;
-  }
-  .exam-review-task .correct-answer-box strong { color: var(--success); }
-  .exam-review-task .student-answer-box {
-    margin-top: 10px; padding: 14px;
-    background: var(--card); border: 1px solid var(--border);
-    border-radius: 8px; font-size: 0.875em; line-height: 1.6;
-  }
-  footer {
-    background: var(--card); border-top: 1px solid var(--border);
-    padding: 20px; text-align: center;
-    color: var(--muted); font-size: 0.8125em; margin-top: 40px;
-  }
-  @media(max-width: 768px) {
-    header { padding: 12px; }
-    main { padding: 16px 12px; }
-    .exam-layout { flex-direction: column; }
-    .exam-panel { width: 100%; }
-    .task-grid { grid-template-columns: repeat(7, 1fr); }
-  }
+:root {
+  --bg: #0a0a0f;
+  --bg-elevated: #13131a;
+  --bg-hover: #1a1a24;
+  --border: #1e1e2e;
+  --border-strong: #2a2a3c;
+  --text: #e4e4e7;
+  --text-muted: #71717a;
+  --text-dim: #52525b;
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-soft: rgba(99,102,241,0.12);
+  --success: #10b981;
+  --success-soft: rgba(16,185,129,0.12);
+  --danger: #ef4444;
+  --danger-soft: rgba(239,68,68,0.12);
+  --warning: #f59e0b;
+  --warning-soft: rgba(245,158,11,0.12);
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.4);
+  --shadow: 0 4px 12px rgba(0,0,0,0.5);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.6);
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
+  --font: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --fs: 15px;
+  --lh: 1.6;
+}
+[data-theme="light"] {
+  --bg: #fafafa;
+  --bg-elevated: #ffffff;
+  --bg-hover: #f4f4f5;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --text: #18181b;
+  --text-muted: #71717a;
+  --text-dim: #a1a1aa;
+  --shadow-sm: 0 1px 2px rgba(0,0,0,0.05);
+  --shadow: 0 4px 12px rgba(0,0,0,0.08);
+  --shadow-lg: 0 12px 32px rgba(0,0,0,0.12);
+}
+[data-theme="blue"] { --bg:#0a1220; --bg-elevated:#0f1a2e; --bg-hover:#162238; --border:#1e2d4a; --border-strong:#2a3d5e; --accent:#3b82f6; --accent-hover:#2563eb; --accent-soft:rgba(59,130,246,0.14); }
+[data-theme="green"] { --bg:#0a1410; --bg-elevated:#0f1f17; --bg-hover:#162a20; --border:#1e3a2a; --border-strong:#2a4d38; --accent:#10b981; --accent-hover:#059669; --accent-soft:rgba(16,185,129,0.14); }
+[data-theme="purple"] { --bg:#120a1f; --bg-elevated:#1a1028; --bg-hover:#231634; --border:#2d1e42; --border-strong:#3d2a58; --accent:#a855f7; --accent-hover:#9333ea; --accent-soft:rgba(168,85,247,0.14); }
+[data-theme="red"] { --bg:#1a0a0a; --bg-elevated:#241010; --bg-hover:#2e1616; --border:#3d1a1a; --border-strong:#522424; --accent:#ef4444; --accent-hover:#dc2626; --accent-soft:rgba(239,68,68,0.14); }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body {
+  font-family: var(--font);
+  font-size: var(--fs);
+  line-height: var(--lh);
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+  transition: background .25s, color .25s;
+}
+button { font-family: inherit; cursor: pointer; }
+input, textarea { font-family: inherit; }
+
+/* ===== LOGIN ===== */
+#loginScreen {
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  background: radial-gradient(ellipse at top, rgba(99,102,241,0.15), transparent 60%), var(--bg);
+}
+.login-box {
+  width: 100%; max-width: 380px;
+  background: rgba(19,19,26,0.7);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 36px;
+  box-shadow: var(--shadow-lg);
+}
+.login-logo {
+  width: 48px; height: 48px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 20px;
+  box-shadow: 0 4px 16px rgba(99,102,241,0.35);
+}
+.login-logo svg { width: 26px; height: 26px; color: white; }
+.login-box h1 { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 4px; }
+.login-box .sub { color: var(--text-muted); font-size: 13px; margin-bottom: 28px; }
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 12px; font-weight: 500; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+.field input {
+  width: 100%; padding: 11px 14px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 14px;
+  transition: border-color .15s, background .15s;
+}
+.field input:focus { outline: none; border-color: var(--accent); background: var(--bg-elevated); }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 10px 16px;
+  background: var(--accent);
+  color: white;
+  border: none; border-radius: var(--radius-sm);
+  font-size: 14px; font-weight: 500;
+  transition: background .15s, transform .1s;
+}
+.btn:hover { background: var(--accent-hover); }
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn.full { width: 100%; padding: 12px; margin-top: 8px; }
+.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+.btn.ghost:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+.btn.danger { background: var(--danger); }
+.btn.danger:hover { background: #dc2626; }
+.btn.sm { padding: 7px 12px; font-size: 13px; }
+.btn.icon { padding: 8px; }
+.btn.icon svg { width: 18px; height: 18px; }
+.login-error { color: var(--danger); font-size: 13px; margin-top: 14px; min-height: 18px; }
+
+/* ===== APP ===== */
+#app { display: none; min-height: 100vh; flex-direction: column; }
+header {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(19,19,26,0.75);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  flex-wrap: wrap;
+}
+[data-theme="light"] header { background: rgba(255,255,255,0.75); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  width: 30px; height: 30px; border-radius: 8px;
+  background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+  display: flex; align-items: center; justify-content: center;
+}
+.brand-mark svg { width: 17px; height: 17px; color: white; }
+.brand-name { font-weight: 600; font-size: 15px; letter-spacing: -0.01em; }
+.user-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 10px; border-radius: 999px;
+  background: var(--bg-hover); border: 1px solid var(--border);
+  font-size: 12px; color: var(--text-muted);
+}
+.role-badge {
+  padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; letter-spacing: 0.03em;
+  background: var(--warning-soft); color: var(--warning);
+  border: 1px solid rgba(245,158,11,0.25);
+}
+.sync-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 12px; color: var(--text-muted);
+}
+.sync-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--text-dim); }
+.sync-pill.on .sync-dot { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.sync-pill.off .sync-dot { background: var(--danger); }
+.timer-group { display: flex; align-items: center; gap: 8px; }
+.timer {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+  font-weight: 600; font-size: 15px;
+  padding: 7px 14px;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  min-width: 96px; text-align: center;
+}
+.timer.off { color: var(--text-dim); }
+.timer-toggle {
+  width: 34px; height: 34px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg); color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  transition: background .15s;
+}
+.timer-toggle:hover { background: var(--bg-hover); }
+.timer-toggle svg { width: 15px; height: 15px; }
+.timer-toggle.running { background: var(--accent); border-color: var(--accent); color: white; }
+.header-actions { display: flex; gap: 6px; position: relative; }
+.icon-btn {
+  width: 36px; height: 36px; border-radius: var(--radius-sm);
+  border: 1px solid var(--border); background: transparent; color: var(--text-muted);
+  display: flex; align-items: center; justify-content: center;
+  transition: all .15s; position: relative;
+}
+.icon-btn:hover { background: var(--bg-hover); color: var(--text); border-color: var(--border-strong); }
+.icon-btn svg { width: 18px; height: 18px; }
+.badge {
+  position: absolute; top: -5px; right: -5px;
+  min-width: 18px; height: 18px; padding: 0 5px;
+  background: var(--danger); color: white;
+  border-radius: 999px; font-size: 10px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--bg-elevated);
+}
+main { flex: 1; padding: 32px 24px; max-width: 1120px; margin: 0 auto; width: 100%; }
+.page-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 6px; }
+.page-sub { color: var(--text-muted); font-size: 13px; margin-bottom: 28px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin: 28px 0 16px; }
+.section-head h3 { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-muted); }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  cursor: pointer;
+  transition: all .18s ease;
+}
+.card:hover { border-color: var(--border-strong); transform: translateY(-2px); box-shadow: var(--shadow); }
+.card.static { cursor: default; }
+.card.static:hover { transform: none; }
+.card h4 { font-size: 15px; font-weight: 600; margin-bottom: 6px; letter-spacing: -0.01em; }
+.card .meta { font-size: 12px; color: var(--text-muted); }
+.card.accent {
+  background: linear-gradient(135deg, var(--accent-soft), transparent 70%), var(--bg-elevated);
+  border-color: rgba(99,102,241,0.3);
+}
+
+.task {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 14px;
+}
+.task-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 12px; flex-wrap: wrap; }
+.task-tag { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.task-q { font-size: 14px; line-height: 1.7; margin-bottom: 16px; white-space: pre-wrap; }
+.task-img { max-width: 100%; border-radius: var(--radius-sm); border: 1px solid var(--border); margin-bottom: 16px; display: block; }
+.opts { display: flex; flex-direction: column; gap: 8px; }
+.opt {
+  padding: 13px 16px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 14px; line-height: 1.5;
+  transition: all .15s;
+}
+.opt:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+.opt.sel { border-color: var(--accent); background: var(--accent-soft); }
+.opt.ok { border-color: var(--success); background: var(--success-soft); }
+.opt.no { border-color: var(--danger); background: var(--danger-soft); }
+.opt.lock { pointer-events: none; opacity: 0.85; }
+.task-actions { display: flex; gap: 8px; margin-top: 18px; flex-wrap: wrap; }
+.feedback { margin-top: 18px; }
+.fb-ok { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--success-soft); border: 1px solid rgba(16,185,129,0.25); color: var(--success); font-weight: 500; font-size: 14px; }
+.fb-no { padding: 14px 16px; border-radius: var(--radius-sm); background: var(--danger-soft); border: 1px solid rgba(239,68,68,0.25); color: var(--danger); font-weight: 500; font-size: 14px; }
+.fb-sol { margin-top: 14px; padding: 18px; background: var(--bg); border-left: 3px solid var(--accent); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 13px; line-height: 1.7; white-space: pre-wrap; max-height: 420px; overflow-y: auto; }
+
+/* ===== EXAM ===== */
+.exam-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 18px; margin-bottom: 18px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  flex-wrap: wrap;
+}
+.exam-clock { display: flex; align-items: center; gap: 10px; }
+.exam-clock svg { width: 18px; height: 18px; color: var(--danger); }
+.exam-clock .t { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 18px; color: var(--danger); }
+.exam-layout { display: flex; gap: 18px; }
+.exam-side { width: 230px; flex-shrink: 0; }
+.side-box {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  position: sticky; top: 80px;
+}
+.side-box h4 { font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); margin-bottom: 14px; }
+.num-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.num {
+  aspect-ratio: 1; border-radius: 7px;
+  border: 1px solid var(--border); background: var(--bg);
+  color: var(--text-muted); font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .12s;
+}
+.num:hover { border-color: var(--border-strong); color: var(--text); }
+.num.cur { background: var(--accent); border-color: var(--accent); color: white; }
+.num.done { background: var(--success-soft); border-color: rgba(16,185,129,0.4); color: var(--success); }
+.num.done.cur { background: var(--accent); border-color: var(--accent); color: white; }
+.num.essay { background: var(--warning-soft); border-color: rgba(245,158,11,0.4); color: var(--warning); }
+.num.skip { background: var(--danger-soft); border-color: rgba(239,68,68,0.4); color: var(--danger); }
+.legend { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 7px; }
+.legend-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--text-muted); }
+.legend-dot { width: 10px; height: 10px; border-radius: 3px; }
+.exam-main { flex: 1; min-width: 0; }
+.inp {
+  width: 100%; padding: 14px 16px;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text); font-size: 15px;
+  margin-bottom: 14px;
+}
+.inp:focus { outline: none; border-color: var(--accent); }
+textarea.inp { min-height: 180px; resize: vertical; line-height: 1.6; font-size: 14px; }
+.kbd-hint { margin-top: 16px; font-size: 12px; color: var(--text-dim); }
+.kbd-hint kbd {
+  padding: 2px 7px; background: var(--bg); border: 1px solid var(--border);
+  border-radius: 5px; font-family: inherit; font-size: 11px; color: var(--text-muted);
+}
+
+/* ===== STATS ===== */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 24px; }
+.stat {
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px; text-align: center;
+}
+.stat .v { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); }
+.stat .l { font-size: 11px; color: var(--text-muted); margin-top: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+table th {
+  text-align: left; padding: 10px 14px;
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;
+  color: var(--text-muted); border-bottom: 1px solid var(--border);
+}
+table td { padding: 12px 14px; border-bottom: 1px solid var(--border); }
+table tr:last-child td { border-bottom: none; }
+.tbl-wrap { background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; overflow-x: auto; }
+.st-ok { color: var(--success); font-weight: 600; }
+.st-no { color: var(--danger); font-weight: 600; }
+.st-skip { color: var(--text-dim); }
+
+/* ===== MODALS ===== */
+.modal {
+  display: none; position: fixed; inset: 0; z-index: 50;
+  background: rgba(0,0,0,0.6);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  align-items: center; justify-content: center; padding: 20px;
+}
+.modal.show { display: flex; }
+.mbox {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 26px;
+  width: 100%; max-width: 420px;
+  max-height: 88vh; overflow-y: auto;
+  box-shadow: var(--shadow-lg);
+}
+.mbox.wide { max-width: 760px; }
+.mbox h2 { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; margin-bottom: 18px; }
+.theme-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; }
+.theme-dot {
+  width: 40px; height: 40px; border-radius: 10px;
+  border: 2px solid var(--border);
+  transition: all .15s;
+}
+.theme-dot:hover { transform: scale(1.08); }
+.theme-dot.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.theme-dot[data-t="dark"] { background: #0a0a0f; }
+.theme-dot[data-t="light"] { background: #fafafa; }
+.theme-dot[data-t="blue"] { background: #3b82f6; }
+.theme-dot[data-t="green"] { background: #10b981; }
+.theme-dot[data-t="purple"] { background: #a855f7; }
+.theme-dot[data-t="red"] { background: #ef4444; }
+.set-block { padding: 16px 0; border-top: 1px solid var(--border); }
+.set-block:first-of-type { border-top: none; }
+.set-block h5 { font-size: 12px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px; }
+.chip-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.chip {
+  padding: 7px 13px; border-radius: 999px;
+  background: var(--bg); border: 1px solid var(--border);
+  color: var(--text-muted); font-size: 13px;
+  transition: all .15s;
+}
+.chip:hover { border-color: var(--border-strong); color: var(--text); }
+.chip.on { background: var(--accent); border-color: var(--accent); color: white; }
+
+/* chat */
+.chat-box {
+  max-height: 380px; overflow-y: auto;
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 14px; margin-bottom: 14px;
+}
+.msg { max-width: 78%; margin-bottom: 12px; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; }
+.msg.me { margin-left: auto; background: var(--accent); color: white; border-bottom-right-radius: 4px; }
+.msg.them { background: var(--bg-elevated); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+.msg .m-meta { font-size: 10px; opacity: 0.65; margin-bottom: 4px; }
+.chat-row { display: flex; gap: 8px; }
+.chat-row input { flex: 1; padding: 11px 14px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: 13px; }
+.chat-row input:focus { outline: none; border-color: var(--accent); }
+
+/* admin */
+.u-card {
+  background: var(--bg-elevated); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 18px; margin-bottom: 12px;
+}
+.u-card h4 { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+.u-stats { display: flex; gap: 22px; flex-wrap: wrap; margin-bottom: 14px; }
+.u-stats span { font-size: 12px; color: var(--text-muted); }
+.u-stats b { color: var(--text); font-weight: 600; }
+.u-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border); }
+
+/* exam picker */
+.pick-list { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+.pick {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+  padding: 16px; background: var(--bg);
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  transition: all .15s;
+}
+.pick:hover { border-color: var(--border-strong); background: var(--bg-hover); }
+.pick-info h5 { font-size: 14px; font-weight: 600; margin-bottom: 3px; }
+.pick-info p { font-size: 12px; color: var(--text-muted); }
+.pill {
+  padding: 5px 12px; border-radius: 999px;
+  font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.pill.give { background: var(--accent-soft); color: var(--accent); border: 1px solid rgba(99,102,241,0.3); }
+.pill.given { background: var(--success-soft); color: var(--success); border: 1px solid rgba(16,185,129,0.3); }
+.pill.done { background: var(--bg-hover); color: var(--text-dim); border: 1px solid var(--border); }
+.pick-btn { background: none; border: none; padding: 0; }
+
+/* review */
+.rev-task {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 18px; margin-bottom: 12px;
+}
+.rev-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.rev-num { font-weight: 600; font-size: 13px; color: var(--accent); }
+.rev-type { font-size: 11px; padding: 3px 10px; border-radius: 999px; background: var(--bg-elevated); border: 1px solid var(--border); color: var(--text-muted); }
+.rev-q { font-size: 13px; line-height: 1.6; margin-bottom: 12px; white-space: pre-wrap; }
+.rev-ans { padding: 10px 14px; border-radius: 7px; font-size: 13px; margin-top: 8px; }
+.rev-right { background: var(--success-soft); border-left: 3px solid var(--success); }
+.rev-right b { color: var(--success); }
+.rev-stud { background: var(--bg-elevated); border: 1px solid var(--border); }
+.rev-stud b { color: var(--text-muted); font-weight: 500; }
+
+/* pause */
+.pause-box { text-align: center; padding: 10px 0; }
+.pause-icon {
+  width: 56px; height: 56px; margin: 0 auto 16px;
+  border-radius: 14px; background: var(--warning-soft);
+  display: flex; align-items: center; justify-content: center;
+}
+.pause-icon svg { width: 26px; height: 26px; color: var(--warning); }
+.pause-box h2 { margin-bottom: 8px; }
+.pause-time { color: var(--text-muted); font-size: 14px; margin-bottom: 22px; }
+
+/* toast */
+#toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+  background: var(--bg-elevated); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm); padding: 12px 20px;
+  box-shadow: var(--shadow-lg); z-index: 100;
+  font-size: 13px; font-weight: 500;
+  display: flex; align-items: center; gap: 10px;
+  opacity: 0; transition: all .25s ease;
+  max-width: 90%;
+}
+#toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+#toast .tdot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+#toast.ok .tdot { background: var(--success); }
+#toast.err .tdot { background: var(--danger); }
+
+.empty {
+  text-align: center; padding: 48px 20px;
+  color: var(--text-muted); font-size: 14px;
+  background: var(--bg-elevated); border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+}
+.back { display: inline-flex; align-items: center; gap: 6px; background: none; border: none; color: var(--text-muted); font-size: 13px; padding: 4px 0; margin-bottom: 18px; }
+.back:hover { color: var(--text); }
+.back svg { width: 15px; height: 15px; }
+
+footer {
+  padding: 20px; text-align: center;
+  color: var(--text-dim); font-size: 12px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 760px) {
+  header { padding: 10px 14px; }
+  main { padding: 20px 14px; }
+  .exam-layout { flex-direction: column; }
+  .exam-side { width: 100%; }
+  .side-box { position: static; }
+  .num-grid { grid-template-columns: repeat(9, 1fr); }
+}
 </style>
 </head>
 <body>
 
 <div id="loginScreen">
   <div class="login-box">
-    <h1>🎓 Физика ЕГЭ</h1>
-    <div class="sub">Онлайн-тренажёр задач ФИПИ</div>
-    <label for="loginInput">Логин</label>
-    <input type="text" id="loginInput" placeholder="Введите логин" autocomplete="username">
-    <label for="passwordInput">Пароль</label>
-    <input type="password" id="passwordInput" placeholder="Введите пароль" autocomplete="current-password">
-    <button onclick="tryLogin()">Войти в систему</button>
+    <div class="login-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(120 12 12)"/></svg>
+    </div>
+    <h1>Физика ЕГЭ</h1>
+    <div class="sub">Тренажёр задач ФИПИ</div>
+    <div class="field">
+      <label>Логин</label>
+      <input type="text" id="loginInput" placeholder="Введите логин" autocomplete="username">
+    </div>
+    <div class="field">
+      <label>Пароль</label>
+      <input type="password" id="passwordInput" placeholder="Введите пароль" autocomplete="current-password">
+    </div>
+    <button class="btn full" onclick="tryLogin()">Войти</button>
     <div class="login-error" id="loginError"></div>
   </div>
 </div>
 
 <div id="app">
   <header>
-    <div class="header-left">
-      <strong>⚛ Физика ЕГЭ</strong>
-      <span id="userName"></span>
-      <span id="adminBadge" style="display:none">АДМИН</span>
-      <span id="syncStatus">🔄 Подключение...</span>
+    <div class="brand">
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(120 12 12)"/></svg>
+      </div>
+      <span class="brand-name">Физика ЕГЭ</span>
+      <span class="user-chip" id="userChip"></span>
+      <span class="role-badge" id="roleBadge" style="display:none">ADMIN</span>
     </div>
     <div class="timer-group">
-      <button id="timerToggle" class="timer-btn paused" onclick="toggleTimer()">▶</button>
-      <div id="timer" class="timer paused">00:00:00</div>
-    </div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="secondary" onclick="showStats()">📊</button>
-      <button class="secondary" id="msgBtn" onclick="showMessages()" style="position:relative">
-        💬<span id="msgBadge" class="notification-badge" style="display:none">0</span>
+      <button class="timer-toggle" id="timerToggle" onclick="toggleTimer()" title="Запустить / остановить">
+        <svg id="toggleIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
       </button>
-      <button class="secondary" id="adminBtn" style="display:none" onclick="showAdminPanel()">👑 Админ</button>
-      <button class="secondary" onclick="showSettings()">⚙️</button>
-      <button class="secondary" onclick="logout()">Выйти</button>
+      <div class="timer off" id="timer">00:00:00</div>
+    </div>
+    <div class="header-actions">
+      <span class="sync-pill" id="syncPill" style="margin-right:6px"><span class="sync-dot"></span><span id="syncText">—</span></span>
+      <button class="icon-btn" onclick="showStats()" title="Статистика">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>
+      </button>
+      <button class="icon-btn" id="msgBtn" onclick="showMessages()" title="Сообщения" style="position:relative">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span class="badge" id="msgBadge" style="display:none">0</span>
+      </button>
+      <button class="icon-btn" id="adminBtn" onclick="showAdminPanel()" title="Админ" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3 7h7l-5.5 4.5L18 21l-6-4-6 4 1.5-7.5L2 9h7z"/></svg>
+      </button>
+      <button class="icon-btn" onclick="showSettings()" title="Настройки">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <button class="icon-btn" onclick="logout()" title="Выйти">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+      </button>
     </div>
   </header>
   <main id="mainContent"></main>
-  <footer>© 2026 Физика ЕГЭ — Тренажёр задач ФИПИ</footer>
+  <footer>Физика ЕГЭ — Тренажёр задач ФИПИ · 2026</footer>
 </div>
 
 <div class="modal" id="settingsModal">
-  <div class="modal-content">
-    <h2>⚙️ Настройки</h2>
-    <p style="margin-bottom:8px;font-weight:600">Цветовая тема:</p>
-    <div class="theme-options">
-      <button class="theme-btn" data-t="light"></button>
-      <button class="theme-btn" data-t="dark"></button>
-      <button class="theme-btn" data-t="green"></button>
-      <button class="theme-btn" data-t="pink"></button>
-      <button class="theme-btn" data-t="red"></button>
+  <div class="mbox">
+    <h2>Настройки</h2>
+    <div class="set-block" style="padding-top:0;border-top:none">
+      <h5>Тема оформления</h5>
+      <div class="theme-row">
+        <button class="theme-dot" data-t="dark" title="Тёмная"></button>
+        <button class="theme-dot" data-t="light" title="Светлая"></button>
+        <button class="theme-dot" data-t="blue" title="Синяя"></button>
+        <button class="theme-dot" data-t="green" title="Зелёная"></button>
+        <button class="theme-dot" data-t="purple" title="Фиолетовая"></button>
+        <button class="theme-dot" data-t="red" title="Красная"></button>
+      </div>
     </div>
-    <div class="text-settings-section">
-      <h3>🔤 Параметры текста</h3>
-      <div class="setting-group">
-        <span class="setting-label">Размер шрифта:</span>
-        <div class="setting-options" id="fontSizeOptions">
-          <button class="setting-btn" data-size="14">Мелкий</button>
-          <button class="setting-btn" data-size="16">Обычный</button>
-          <button class="setting-btn" data-size="18">Крупный</button>
-          <button class="setting-btn" data-size="20">Очень крупный</button>
-        </div>
+    <div class="set-block">
+      <h5>Размер шрифта</h5>
+      <div class="chip-row" id="fsOpts">
+        <button class="chip" data-s="14">Мелкий</button>
+        <button class="chip" data-s="15">Обычный</button>
+        <button class="chip" data-s="17">Крупный</button>
+        <button class="chip" data-s="19">Очень крупный</button>
       </div>
-      <div class="setting-group">
-        <span class="setting-label">Межстрочный интервал:</span>
-        <div class="setting-options" id="lineHeightOptions">
-          <button class="setting-btn" data-line="1.4">Компактный</button>
-          <button class="setting-btn" data-line="1.6">Нормальный</button>
-          <button class="setting-btn" data-line="1.9">Увеличенный</button>
-        </div>
-      </div>
-      <div class="setting-group">
-        <span class="setting-label">Шрифт:</span>
-        <div class="setting-options" id="fontFamilyOptions">
-          <button class="setting-btn" data-font="sans">Без засечек</button>
-          <button class="setting-btn" data-font="serif">С засечками</button>
-          <button class="setting-btn" data-font="mono">Моноширинный</button>
-        </div>
-      </div>
-      <button class="reset-btn" onclick="resetTextSettings()">🔄 Сбросить к стандартным</button>
     </div>
-    <button class="btn-primary" style="width:100%;margin-top:20px" onclick="closeSettings()">Закрыть</button>
+    <div class="set-block">
+      <h5>Межстрочный интервал</h5>
+      <div class="chip-row" id="lhOpts">
+        <button class="chip" data-l="1.4">Компактный</button>
+        <button class="chip" data-l="1.6">Нормальный</button>
+        <button class="chip" data-l="1.9">Просторный</button>
+      </div>
+    </div>
+    <div class="set-block">
+      <h5>Начертание</h5>
+      <div class="chip-row" id="ffOpts">
+        <button class="chip" data-f="sans">Гарнитура без засечек</button>
+        <button class="chip" data-f="serif">С засечками</button>
+        <button class="chip" data-f="mono">Моноширинная</button>
+      </div>
+    </div>
+    <button class="btn ghost full" style="margin-top:18px" onclick="resetText()">Сбросить настройки</button>
+    <button class="btn full" style="margin-top:10px" onclick="closeModal('settingsModal')">Готово</button>
   </div>
 </div>
 
-<div class="modal" id="pauseModal">
-  <div class="modal-content pause-modal-content">
-    <div class="icon">⏸️</div>
-    <h2>Таймер на паузе</h2>
-    <div id="awayTimeText" style="font-size:1.125em;color:var(--muted);margin-bottom:28px"></div>
-    <button class="resume-btn" onclick="resumeFromPause()">▶ Продолжить</button>
-    <button class="skip-btn" onclick="closePauseModal()">Остаться на паузе</button>
+<div class="modal" id="pauseModal" data-nobackdrop="1">
+  <div class="mbox">
+    <div class="pause-box">
+      <div class="pause-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+      </div>
+      <h2>Таймер на паузе</h2>
+      <div class="pause-time" id="awayTimeText"></div>
+      <button class="btn full" onclick="resumeFromPause()">Продолжить</button>
+      <button class="btn ghost full" style="margin-top:8px" onclick="closeModal('pauseModal')">Остаться на паузе</button>
+    </div>
   </div>
 </div>
 
 <div class="modal" id="messagesModal">
-  <div class="modal-content wide">
-    <h2>💬 Диалог с администратором</h2>
-    <div id="messagesList" class="chat-container"></div>
-    <div class="chat-input-group">
+  <div class="mbox wide">
+    <h2>Сообщения</h2>
+    <div class="chat-box" id="messagesList"></div>
+    <div class="chat-row">
       <input type="text" id="chatInput" placeholder="Написать сообщение...">
-      <button class="btn-primary" onclick="sendChatMessage()">Отправить</button>
+      <button class="btn" onclick="sendChatMessage()">Отправить</button>
     </div>
-    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeMessages()">Закрыть</button>
   </div>
 </div>
 
 <div class="modal" id="adminModal">
-  <div class="modal-content wide">
-    <h2>👑 Панель администратора</h2>
+  <div class="mbox wide">
+    <h2>Панель администратора</h2>
     <div id="adminContent"></div>
-    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeAdmin()">Закрыть</button>
   </div>
 </div>
 
 <div class="modal" id="chatModal">
-  <div class="modal-content wide">
-    <h2>💬 Чат с <span id="chatRecipient"></span></h2>
-    <div id="adminChatList" class="chat-container"></div>
-    <div class="chat-input-group">
+  <div class="mbox wide">
+    <h2>Диалог с <span id="chatRecipient"></span></h2>
+    <div class="chat-box" id="adminChatList"></div>
+    <div class="chat-row">
       <input type="text" id="adminChatInput" placeholder="Написать сообщение...">
-      <button class="btn-primary" onclick="sendAdminChatMessage()">Отправить</button>
+      <button class="btn" onclick="sendAdminChatMessage()">Отправить</button>
     </div>
-    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeAdminChat()">Закрыть</button>
+  </div>
+</div>
+
+<div class="modal" id="assignModal">
+  <div class="mbox">
+    <h2>Выдать пробник: <span id="assignUser"></span></h2>
+    <div class="pick-list" id="pickList"></div>
   </div>
 </div>
 
 <div class="modal" id="examReviewModal">
-  <div class="modal-content wide">
-    <h2 id="examReviewTitle">📋 Пробник с ответами</h2>
-    <div id="examReviewContent" style="max-height:70vh;overflow-y:auto"></div>
-    <button class="btn-secondary" style="width:100%;margin-top:16px" onclick="closeExamReview()">Закрыть</button>
+  <div class="mbox wide">
+    <h2 id="examReviewTitle">Пробник</h2>
+    <div id="examReviewContent" style="max-height:66vh;overflow-y:auto"></div>
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div id="toast"><span class="tdot"></span><span id="toastText"></span></div>
 
 <script>
 // ==================== FIREBASE ====================
@@ -544,101 +678,117 @@ const firebaseConfig = {
   messagingSenderId: "219021189460",
   appId: "1:219021189460:web:4806cbe9e2696dc16ea8c1"
 };
-
 let db = null, firebaseReady = false;
 try {
   if (typeof firebase !== 'undefined') {
     firebase.initializeApp(firebaseConfig);
     db = firebase.database();
     firebaseReady = true;
-    console.log("✅ Firebase подключён");
   }
-} catch(e) { console.error("Ошибка Firebase:", e); }
+} catch(e) { console.error("Firebase:", e); }
 
 const DB = {
-  set(path, value) {
-    localStorage.setItem('fb_' + path, JSON.stringify(value));
-    if (firebaseReady && db) {
-      db.ref(path).set(value).catch(e => console.warn('FB write error', e));
-    }
+  set(p, v) {
+    localStorage.setItem('fb_' + p, JSON.stringify(v));
+    if (firebaseReady && db) db.ref(p).set(v).catch(e => console.warn(e));
   }
 };
 
-// ==================== ЗАДАЧИ ====================
+// ==================== ДАННЫЕ ====================
+// По одной задаче на раздел
 const TASKS = [
-  {
-    id: "474F4B", section: "МКТ и термодинамика", sub: "МКТ",
-    q: "При исследовании зависимости давления в газе от температуры ученик измерял температуру в сосуде с газом с помощью термометра. Погрешность измерений температуры равна цене деления шкалы термометра. Чему равна температура газа по результатам этих измерений?\n\nОтвет: (______ ± ______) °C",
-    image: "474F4B.jpg",
-    options: ["(44 ± 1) °C", "(45 ± 1) °C", "(46 ± 1) °C", "(45 ± 2) °C"],
-    answer: 1,
-    exp: "Ответ: (45 ± 1) °C\n\nЦена деления: c=(50−40)/10 = 1 °C.\nОт 40 °C до указателя — 5 интервалов → t₀ = 45 °C.\nПогрешность = цене деления: Δt = 1 °C.\nОтвет: (45 ± 1) °C."
-  },
-  { id: 1, section: "Механика", sub: "Кинематика", q: "Тело движется равноускоренно. За 4 с скорость изменилась от 2 м/с до 10 м/с. Ускорение?", options: ["2 м/с²", "3 м/с²", "2,5 м/с²", "4 м/с²"], answer: 0, exp: "a = (v − v₀)/t = (10 − 2)/4 = 2 м/с²" },
-  { id: 2, section: "Механика", sub: "Кинематика", q: "Камень брошен вертикально вверх со скоростью 20 м/с. Время до макс. высоты? (g=10)", options: ["1 с", "2 с", "3 с", "4 с"], answer: 1, exp: "t = v₀/g = 20/10 = 2 с" },
-  { id: 3, section: "Механика", sub: "Кинематика", q: "Автомобиль движется по окружности R=50 м со скоростью 10 м/с. Центростремительное ускорение?", options: ["0,2 м/с²", "2 м/с²", "5 м/с²", "20 м/с²"], answer: 1, exp: "a = v²/R = 100/50 = 2 м/с²" },
-  { id: 4, section: "Механика", sub: "Динамика", q: "На тело массой 5 кг действует сила 20 Н. Ускорение?", options: ["2 м/с²", "4 м/с²", "100 м/с²", "0,25 м/с²"], answer: 1, exp: "a = F/m = 20/5 = 4 м/с²" },
-  { id: 5, section: "Механика", sub: "Динамика", q: "Два тела 2 кг и 3 кг связаны нитью. Сила 10 Н. Ускорение системы?", options: ["2 м/с²", "3,3 м/с²", "5 м/с²", "1 м/с²"], answer: 0, exp: "a = F/(m₁+m₂) = 10/5 = 2 м/с²" },
-  { id: 6, section: "Механика", sub: "Законы сохранения", q: "Тело 2 кг движется со скоростью 3 м/с. Кинетическая энергия?", options: ["6 Дж", "9 Дж", "18 Дж", "3 Дж"], answer: 1, exp: "Eₖ = mv²/2 = 2·9/2 = 9 Дж" },
-  { id: 7, section: "Механика", sub: "Законы сохранения", q: "Тело 1 кг подняли на 2 м. Работа силы тяжести?", options: ["20 Дж", "−20 Дж", "2 Дж", "−2 Дж"], answer: 1, exp: "A = −mgh = −1·10·2 = −20 Дж" },
-  { id: 8, section: "МКТ и термодинамика", sub: "МКТ", q: "Абсолютная температура 27 °C?", options: ["27 К", "246 К", "300 К", "327 К"], answer: 2, exp: "T = t + 273 = 300 К" },
-  { id: 9, section: "МКТ и термодинамика", sub: "МКТ", q: "Идеальный газ нагрели от 300 К до 600 К при постоянном давлении. Объём?", options: ["Не изменился", "Увеличился в 2 раза", "Уменьшился в 2 раза", "Увеличился в 4 раза"], answer: 1, exp: "V₁/T₁ = V₂/T₂ → V₂ = 2V₁" },
-  { id: 10, section: "МКТ и термодинамика", sub: "Термодинамика", q: "Газ получил 500 Дж теплоты и совершил работу 200 Дж. ΔU?", options: ["300 Дж", "700 Дж", "200 Дж", "500 Дж"], answer: 0, exp: "ΔU = Q − A = 300 Дж" },
-  { id: 11, section: "Электродинамика", sub: "Электростатика", q: "Заряды 2 мкКл и 3 мкКл на расстоянии 30 см. Сила взаимодействия? (k=9·10⁹)", options: ["0,6 Н", "0,2 Н", "6 Н", "2 Н"], answer: 0, exp: "F = kq₁q₂/r² = 0,6 Н" },
-  { id: 12, section: "Электродинамика", sub: "Электростатика", q: "E поля на расстоянии 2 м = 100 В/м. Чему равно на 4 м?", options: ["50 В/м", "25 В/м", "200 В/м", "400 В/м"], answer: 1, exp: "E ~ 1/r² → 100/4 = 25 В/м" },
-  { id: 13, section: "Электродинамика", sub: "Постоянный ток", q: "ЭДС 12 В, r=1 Ом, R=5 Ом. Сила тока?", options: ["2 А", "2,4 А", "3 А", "12 А"], answer: 0, exp: "I = ℰ/(R+r) = 12/6 = 2 А" },
-  { id: 14, section: "Электродинамика", sub: "Постоянный ток", q: "Резисторы 4 Ом и 6 Ом параллельно. Общее сопротивление?", options: ["2,4 Ом", "10 Ом", "5 Ом", "24 Ом"], answer: 0, exp: "1/R = 1/4 + 1/6 = 5/12 → R = 2,4 Ом" },
-  { id: 15, section: "Электродинамика", sub: "Магнетизм", q: "Проводник 0,5 м, I=2 А, B=0,4 Тл. Сила Ампера (⊥)?", options: ["0,4 Н", "0,8 Н", "4 Н", "8 Н"], answer: 0, exp: "F = BIL = 0,4 Н" },
-  { id: 16, section: "Оптика", sub: "Геометрическая оптика", q: "Предмет на 30 см от линзы (F=20 см). Расстояние до изображения?", options: ["60 см", "12 см", "50 см", "10 см"], answer: 0, exp: "1/F = 1/d + 1/f → f = 60 см" },
-  { id: 17, section: "Оптика", sub: "Волновая оптика", q: "λ₀ = 600 нм, n=1,5. Длина волны в среде?", options: ["400 нм", "900 нм", "600 нм", "300 нм"], answer: 0, exp: "λ = λ₀/n = 400 нм" },
-  { id: 18, section: "Квантовая физика", sub: "Фотоны и атом", q: "E фотона = 3,3·10⁻¹⁹ Дж. Частота? (h=6,6·10⁻³⁴)", options: ["5·10¹⁴ Гц", "2·10¹⁵ Гц", "5·10¹⁵ Гц", "2·10¹⁴ Гц"], answer: 0, exp: "ν = E/h = 5·10¹⁴ Гц" },
-  { id: 19, section: "Квантовая физика", sub: "Фотоны и атом", q: "Aвых = 2 эВ, Eфотона = 5 эВ. Максимальная Eₖ фотоэлектронов?", options: ["3 эВ", "7 эВ", "2,5 эВ", "10 эВ"], answer: 0, exp: "Eₖ = hν − A = 3 эВ" },
-  { id: 20, section: "Квантовая физика", sub: "Ядерная физика", q: "Протонов и нейтронов в ядре ¹⁴₆C?", options: ["6 прот., 8 нейт.", "8 прот., 6 нейт.", "14 прот., 6 нейт.", "6 прот., 14 нейт."], answer: 0, exp: "Z=6, N=A−Z=8" },
-  { id: 21, section: "Квантовая физика", sub: "Ядерная физика", q: "T₁/₂ = 10 дней. Доля распавшихся за 30 дней?", options: ["1/8", "7/8", "1/4", "3/4"], answer: 1, exp: "30 дн = 3 периода. Осталось 1/8, распалось 7/8" },
-  { id: 22, section: "СТО", sub: "Основы СТО", q: "Корабль v=0,6c. Во сколько раз замедляется время?", options: ["1,25", "1,67", "0,8", "0,6"], answer: 0, exp: "γ = 1/√(1−0,36) = 1,25" },
-  { id: 23, section: "Астрофизика", sub: "Солнечная система", q: "Самая большая планета Солнечной системы?", options: ["Сатурн", "Юпитер", "Нептун", "Уран"], answer: 1, exp: "Юпитер" },
-  { id: 24, section: "Астрофизика", sub: "Звёзды", q: "Температура поверхности Солнца?", options: ["~3000 К", "~6000 К", "~10000 К", "~100000 К"], answer: 1, exp: "≈ 5800 К ≈ 6000 К" },
-  { id: 25, section: "Астрофизика", sub: "Космология", q: "Красное смещение в спектрах галактик — это...", options: ["Расширение Вселенной", "Сжатие Вселенной", "Атмосферный эффект", "Ошибка приборов"], answer: 0, exp: "Доказательство расширения Вселенной (закон Хаббла)" }
+  { id: 1, section: "Механика", sub: "Кинематика",
+    q: "Тело движется равноускоренно. За 4 с скорость изменилась от 2 м/с до 10 м/с. Ускорение?",
+    options: ["2 м/с²", "3 м/с²", "2,5 м/с²", "4 м/с²"], answer: 0,
+    exp: "a = (v − v₀)/t = (10 − 2)/4 = 2 м/с²" },
+  { id: 2, section: "МКТ и термодинамика", sub: "МКТ",
+    q: "Абсолютная температура тела, нагретого до 27 °C?",
+    options: ["27 К", "246 К", "300 К", "327 К"], answer: 2,
+    exp: "T = t + 273 = 27 + 273 = 300 К" },
+  { id: 3, section: "Электродинамика", sub: "Постоянный ток",
+    q: "ЭДС источника 12 В, внутреннее сопротивление r = 1 Ом, внешнее R = 5 Ом. Сила тока?",
+    options: ["2 А", "2,4 А", "3 А", "12 А"], answer: 0,
+    exp: "I = ЭДС / (R + r) = 12 / 6 = 2 А" },
+  { id: 4, section: "Оптика", sub: "Геометрическая оптика",
+    q: "Предмет расположен на 30 см от собирающей линзы (F = 20 см). Расстояние до изображения?",
+    options: ["60 см", "12 см", "50 см", "10 см"], answer: 0,
+    exp: "1/F = 1/d + 1/f → 1/f = 1/20 − 1/30 = 1/60 → f = 60 см" },
+  { id: 5, section: "Квантовая физика", sub: "Ядерная физика",
+    q: "Сколько протонов и нейтронов в ядре ¹⁴₆C?",
+    options: ["6 протонов, 8 нейтронов", "8 протонов, 6 нейтронов", "14 протонов, 6 нейтронов", "6 протонов, 14 нейтронов"], answer: 0,
+    exp: "Z = 6 (протоны), N = A − Z = 14 − 6 = 8 (нейтроны)" },
+  { id: 6, section: "СТО", sub: "Основы СТО",
+    q: "Корабль движется со скоростью v = 0,6c. Во сколько раз замедляется время в его системе отсчёта?",
+    options: ["1,25", "1,67", "0,8", "0,6"], answer: 0,
+    exp: "γ = 1/√(1 − v²/c²) = 1/√(1 − 0,36) = 1/0,8 = 1,25" },
+  { id: 7, section: "Астрофизика", sub: "Звёзды",
+    q: "Какова примерно температура поверхности Солнца?",
+    options: ["~3000 К", "~6000 К", "~10000 К", "~100000 К"], answer: 1,
+    exp: "Эффективная температура Солнца ≈ 5800 К ≈ 6000 К" }
 ];
 
+// Полный пробник — 26 задач, картинки в корне репозитория
 const EXAM_TASKS = [
-  { id: 1, q: "Материальная точка движется по окружности радиусом R с постоянной по модулю скоростью v. Во сколько раз уменьшится скорость точки, если центростремительное ускорение уменьшить в 2 раза, а радиус окружности в 8 раз увеличить?", answer: "4", type: "short", exp: "a=v²/R → v=√(aR). Новое v'=√((a/2)·(R/8))=√(aR/16)=v/4. Уменьшится в 4 раза." },
-  { id: 2, q: "Два маленьких шарика массой m каждый находятся на расстоянии r друг от друга и притягиваются с силой 8 нН. Каков модуль сил гравитационного притяжения двух других шариков, если масса каждого 2m, а расстояние r/2?", answer: "128", type: "short", exp: "F=Gm²/r²=8 нН. Новая F'=G(2m)²/(r/2)²=16F=128 нН." },
-  { id: 3, q: "Тело массой 2 кг, брошенное вертикально вверх, достигло максимальной высоты 10 м. Какой кинетической энергией обладало тело сразу после броска? Сопротивлением воздуха пренебречь.", answer: "200", type: "short", exp: "Eₖ = mgh = 2·10·10 = 200 Дж." },
-  { id: 4, q: "Коромысло весов, к которому подвешены на нитях два груза, находится в равновесии. Массу второго груза уменьшили в 4 раза. Во сколько раз нужно увеличить плечо d₂, чтобы равновесие сохранилось? (Коромысло и нити считать невесомыми.)", answer: "4", type: "short", exp: "m₁g·d₁ = m₂g·d₂. Если m₂'=m₂/4, то d₂'=4d₂." },
-  { id: 5, q: "Мальчик поднимает вверх гирю массой 10 кг, действуя на неё постоянной силой 120 Н, направленной вертикально вверх. Из приведённого ниже списка выберите все верные утверждения.\n1) Равнодействующая сил, действующих на гирю, равна 20 Н и направлена вертикально вверх.\n2) Сила, с которой гиря действует на мальчика, равна 100 Н и направлена вертикально вниз.\n3) Гиря действует на руку мальчика с силой 120 Н, направленной вертикально вниз.\n4) Если мальчик приложит к гире силу 102 Н, направленную вертикально вверх, он не сможет её поднять.\n5) Ускорение гири равно 8 м/с².", answer: "13", type: "short", exp: "1) R = F − mg = 120 − 100 = 20 Н вверх ✓\n2) По 3-му закону Ньютона гиря действует на мальчика с силой 120 Н (не 100) ✗\n3) Гиря давит на руку с силой 120 Н ✓\n4) Чтобы поднять, нужно F > mg = 100 Н. 102 > 100, значит поднимет ✗\n5) a = R/m = 20/10 = 2 м/с² (не 8) ✗\nОтвет: 13" },
-  { id: 6, q: "Груз изображённого на рисунке пружинного маятника совершает гармонические колебания между точками 1 и 3. Как меняются модуль скорости груза и потенциальная энергия пружины маятника при движении груза от точки 2 к точке 1?\nДля каждой величины определите соответствующий характер изменения: 1) увеличилась 2) уменьшилась 3) не изменилась", answer: "21", type: "short", exp: "Точка 2 — положение равновесия (макс. скорость, мин. Eп). Точка 1 — крайнее положение (v=0, макс. Eп). При движении от 2 к 1: скорость уменьшается (2), потенциальная энергия увеличивается (1)." },
-  { id: 7, q: "Давление разреженного газа в сосуде увеличили вдвое, при этом абсолютная температура газа была уменьшена в 4 раза. Во сколько раз при этом увеличили концентрацию молекул газа?", answer: "8", type: "short", exp: "p = nkT → n = p/(kT). n'/n = (p'/p)·(T/T') = 2·4 = 8." },
-  { id: 8, q: "Рабочее тело тепловой машины за один цикл отдаёт холодильнику количество теплоты 60 Дж и совершает работу 30 Дж. Какое количество теплоты получает рабочее тело от нагревателя за два цикла?", answer: "90", type: "short", exp: "Qн = Qх + A = 60 + 30 = 90 Дж за цикл. По таблице ответов ФИПИ: 90." },
-  { id: 9, q: "На рисунке показаны два процесса, проведённых с одним и тем же количеством газообразного неона (p – давление неона; V – его объём). Из приведённого ниже списка выберите все верные утверждения, характеризующие процессы на рисунке.\n1) В процессе 2 абсолютная температура неона изобарно увеличилась в 2 раза.\n2) В процессе 1 плотность неона увеличилась в 5 раз.\n3) Работа, совершённая неоном, в обоих процессах одинакова.\n4) В процессе 1 объём неона изобарно увеличился в 4 раза.\n5) В процессе 2 концентрация молекул неона увеличилась в 2 раза.", answer: "13", type: "short", exp: "По таблице ФИПИ: ответ 13." },
-  { id: 10, q: "В сосуде неизменного объёма находилась при комнатной температуре смесь двух идеальных газов, по 2 моль каждого. Половину содержимого сосуда выпустили, а затем добавили в сосуд 1 моль второго газа. Температура в сосуде поддерживалась неизменной. Как изменились в результате парциальное давление второго газа и суммарное давление смеси газов? Для каждой величины определите соответствующий характер изменения: 1) увеличивается 2) уменьшается 3) не изменяется", answer: "32", type: "short", exp: "До: ν₁=2, ν₂=2. Выпустили половину: ν₁=1, ν₂=1. Добавили 1 моль второго: ν₁=1, ν₂=2. Парциальное p₂=ν₂RT/V: было 2RT/V, стало 2RT/V → не изменилось (3). Суммарное: было 4RT/V, стало 3RT/V → уменьшилось (2). Ответ: 32." },
-  { id: 11, q: "Во сколько раз изменится сила взаимодействия двух точечных электрических зарядов, если величину одного из зарядов уменьшить в 2 раза, а расстояние между зарядами увеличить в 4 раза.", answer: "32", type: "short", exp: "F=kq₁q₂/r². Новая F'=k(q₁/2)q₂/(4r)²=F/32. Уменьшится в 32 раза." },
-  { id: 12, q: "Ток какой силы должен протекать через катушку индуктивностью 0,5 Гн, чтобы энергия магнитного поля в катушке была равна 40 мДж?", answer: "0.4", type: "short", exp: "W=LI²/2 → I=√(2W/L)=√(2·0,04/0,5)=√0,16=0,4 А." },
-  { id: 13, q: "В идеальном колебательном контуре напряжение между обкладками конденсатора меняется по закону Uс = U₀ cos ωt, где U₀ = 2,5 В, ω = 400π с⁻¹. Определите период колебаний напряжения на конденсаторе.", answer: "0.005", type: "short", exp: "T = 2π/ω = 2π/(400π) = 1/200 = 0,005 с." },
-  { id: 14, q: "От деревянного кольца №1 отодвигают южный полюс полосового магнита, а от медного кольца №2 – северный полюс такого же магнита. Из приведённого ниже списка выберите все правильные утверждения относительно этих опытов.\n1) В кольце №2 возникает индукционный ток.\n2) В кольце №1 индукционный ток не возникает.\n3) Кольцо №2 отталкивается от магнита.\n4) Кольцо №1 не взаимодействует с магнитом.\n5) В результате движения магнита вблизи кольца №1 возникает явление электростатической индукции.", answer: "124", type: "short", exp: "Дерево — диэлектрик, ток не возникает (2✓). В медном кольце при изменении магнитного потока возникает индукционный ток (1✓). Кольцо №1 не взаимодействует (4✓). Ответ: 124." },
-  { id: 15, q: "Плоская световая волна переходит из воздуха в глицерин. Что происходит при этом переходе с периодом электромагнитных колебаний в световой волне и с длиной волны? Для каждой величины определите соответствующий характер изменения: 1) увеличится 2) уменьшится 3) не изменится", answer: "33", type: "short", exp: "При переходе между средами частота (и период) не меняется (3). Длина волны λ=v/ν: в глицерине v меньше → λ уменьшается (2). По таблице ФИПИ: 33." },
-  { id: 16, q: "Период полураспада изотопа магния ²⁸₁₂Mg составляет 21 ч. За сколько часов первоначальное большое число атомов этого изотопа уменьшится в 4 раза?", answer: "42", type: "short", exp: "N=N₀/2ⁿ. N₀/N=4=2² → n=2. t=n·T₁/₂=2·21=42 ч." },
-  { id: 17, q: "При исследовании зависимости кинетической энергии фотоэлектронов от длины волны падающего света фотоэлемент поочерёдно освещался через разные светофильтры. В первой серии опытов использовался светофильтр, пропускающий только оранжевый свет, а во второй – пропускающий только синий. Как изменились длина волны, соответствующая «красной границе» фотоэффекта, и модуль запирающего напряжения при переходе от первой серии опытов ко второй? Для каждой величины определите соответствующий характер изменения: 1) увеличится; 2) уменьшится; 3) не изменится.", answer: "31", type: "short", exp: "Красная граница λкр=hc/Aвых — характеристика материала катода, не меняется (3). Синий свет имеет большую частоту → большее запирающее напряжение (1). Ответ: 31." },
-  { id: 18, q: "Выберите все верные утверждения о физических явлениях, величинах и закономерностях. Запишите цифры, под которыми они указаны.\n1) Импульсом тела называется величина, равная произведению массы тела на его ускорение.\n2) Теплопередача путём теплопроводности происходит за счёт переноса вещества в струях и потоках.\n3) Модуль сил взаимодействия двух неподвижных точечных заряженных тел в вакууме прямо пропорционален квадрату расстояния между ними.\n4) Электромагнитные колебания в контуре являются гармоническими, если заряд конденсатора с течением времени меняется по закону синуса или косинуса.\n5) β-излучение представляет собой поток электронов или позитронов, возникающих при распаде ядер.", answer: "45", type: "short", exp: "1) Импульс p=mv (не ma) ✗\n2) Это конвекция, не теплопроводность ✗\n3) По закону Кулона F~1/r² (обратно пропорциональна) ✗\n4) Гармонические колебания — по закону синуса/косинуса ✓\n5) β-излучение — электроны/позитроны при распаде ✓\nОтвет: 45" },
-  { id: 19, q: "При помощи динамометра измеряют силу тяжести, действующую на пластину. Динамометр проградуирован в ньютонах. Абсолютная погрешность прямого измерения силы динамометром равна цене деления. Какова сила тяжести, действующая на пластину, по показаниям динамометра?", answer: "1.6±0.1", type: "short", exp: "По рисунку: показание 1,6 Н, цена деления 0,1 Н. Ответ: (1,6 ± 0,1) Н." },
-  { id: 20, q: "Ученику необходимо на опыте обнаружить зависимость объёма газа, находящегося в сосуде под подвижным поршнем, от массы газа. У него имеется пять различных сосудов с манометрами. Сосуды наполнены одним и тем же газом при различных температуре и давлении. Какие два сосуда необходимо взять ученику, чтобы провести данное исследование?", answer: "23", type: "short", exp: "Нужно менять массу газа, оставляя постоянными p и T. По таблице: сосуды 2 и 3 имеют одинаковые p и T, но разную массу газа." },
-  { id: 21, q: "Между двумя металлическими близко расположенными вертикальными пластинами, укреплёнными на изолирующих подставках, подвесили на длинной шёлковой нити лёгкую металлическую незаряженную гильзу. Когда к пластинам приложили постоянное высокое напряжение, гильза пришла в движение. Опираясь на законы электростатики и механики, опишите движение гильзы и объясните его.", answer: "Гильза начнёт двигаться влево, после касания пластины станет двигаться вправо, затем — опять влево. Начнутся колебания гильзы между пластинами.", type: "essay", exp: "Сила взаимодействия заряженных тел уменьшается с ростом расстояния между ними. Поэтому притяжение к пластинам ближних к ним сторон гильзы будет больше отталкивания противоположных сторон гильзы. Гильза первоначально находится ближе к левой, положительно заряженной пластине. Поэтому согласно второму закону Ньютона равнодействующая сил Кулона, действующих на гильзу, будет направлена в сторону положительно заряженной пластины и гильза будет двигаться к этой пластине, пока не коснётся её.\nВ момент касания пластины гильза приобретёт заряд того же знака, какой имеется у пластины, оттолкнётся от неё и будет двигаться к противоположной пластине. Так как нить достаточно длинная, то гильза на нити дойдёт до противоположной пластины. Коснувшись противоположной пластины, гильза поменяет знак заряда, вернётся к первой пластине, и такое движение будет периодически повторяться.\nОтвет: Гильза начнёт двигаться влево, после касания пластины станет двигаться вправо, затем — опять влево. Начнутся колебания гильзы между пластинами." },
-  { id: 22, q: "Тележка массой 30 кг движется со скоростью 2 м/с по гладкой горизонтальной дороге. Мальчик массой 50 кг догоняет тележку и запрыгивает на неё. С какой горизонтальной скоростью относительно дороги должен бежать мальчик, если после взаимодействия тележка станет двигаться со скоростью 3 м/с?", answer: "3.6", type: "essay", exp: "Для системы тел «мальчик-тележка» в системе отсчёта «дорога» запишем закон сохранения импульса для неупругого столкновения в проекциях на горизонтальную ось, направленную вдоль движения тележки:\nm₁v₁ + m₂v₂ = (m₁ + m₂)v\n30·2 + 50·v₂ = (30+50)·3\n60 + 50v₂ = 240\n50v₂ = 180\nv₂ = 3,6 м/с\nОтвет: 3,6 м/с" },
-  { id: 23, q: "Действительное изображение предмета, полученное с помощью тонкой собирающей линзы, находится на расстоянии 12 см от линзы. Определите оптическую силу линзы. Расстояние от линзы до предмета 0,05 м.", answer: "28.33", type: "essay", exp: "Формула тонкой линзы: 1/F = 1/f + 1/d\nОптическая сила D = 1/F = 1/f + 1/d\nD = 1/0,12 + 1/0,05 = 8,33 + 20 = 28,33 дптр\nОтвет: 28,33 дптр" },
-  { id: 24, q: "В горизонтальном цилиндрическом сосуде под поршнем массой 20 кг и площадью 100 см² находится идеальный газ. Расстояние от поршня до дна сосуда 55 см. На какое расстояние и в какую сторону переместится поршень, если цилиндр начать двигать с ускорением 5 м/с². Атмосферное давление 100 кПа. Температура газа не изменяется. Трением поршня о стенки сосуда пренебречь.", answer: "5.5", type: "essay", exp: "Пусть p₁ — давление газа в первом случае, p₂ — во втором.\nПервоначально давление газа равно атмосферному: p₁ = p₀ = 100 кПа.\nПо уравнению Клапейрона–Менделеева: pV = νRT → p₁lS = νRT\nЗапишем второй закон Ньютона при движении с ускорением:\np₂S − p₀S = Ma\np₂ = Ma/S + p₀ = (20·5/0,01) + 10⁵ = 110000 = 1,1p₀\nПриравняем уравнения Менделеева–Клапейрона для двух случаев:\np₁V₁ = p₂V₂\np₀·lS = 1,1p₀·(l−Δl)S\nl = 1,1(l−Δl)\nΔl = 0,1l/1,1 = 5,5/1,1 = 5,5 см.\nОтвет: 5,5 см." },
-  { id: 25, q: "Какая тепловая мощность выделяется на лампе 4 в цепи, собранной по схеме, изображённой на рисунке? Сопротивление каждой из ламп 1 и 2 равно R₁ = 20 Ом, сопротивление каждой из ламп 3 и 4 равно R₂ = 10 Ом. Внутреннее сопротивление источника r = 5 Ом, его ЭДС 100 В.", answer: "62.5", type: "essay", exp: "Поскольку сопротивлением проводов можно пренебречь, точки перемычки имеют равные потенциалы. Схема эквивалентна двум параллельно подключённым участкам, соединённым последовательно.\nСопротивление внешней цепи: R₀ = (R₁+R₂)/2 = (20+10)/2 = 15 Ом\nТок через источник: I = ε/(R₀+r) = 100/(15+5) = 5 А\nТок через лампу 4: I₄ = I/2 = 2,5 А (так как R₃=R₄)\nМощность на лампе 4: P = I₄²·R₂ = 2,5²·10 = 62,5 Вт\nОтвет: 62,5 Вт" },
-  { id: 26, q: "Два небольших шара массами m₁= 0,2 кг и m₂= 0,3 кг закреплены на концах невесомого стержня AB, расположенного горизонтально на опорах C и D. Расстояние между опорами l= 0,6 м, а расстояние AC равно 0,2 м. Чему равна длина стержня L, если сила давления стержня на опору D в 2 раза больше, чем на опору C? Сделайте рисунок с указанием внешних сил, действующих на систему тел «стержень — шары». Какие законы Вы используете для описания равновесия тела? Обоснуйте их применение к данному случаю.", answer: "1", type: "essay", exp: "Обоснование:\nВведём инерциальную систему отсчёта (ИСО), связанную с Землёй. Стержень описываем моделью абсолютно твёрдого тела — его форма и размеры неизменны.\nДля равновесия твёрдого тела в ИСО необходимо два условия:\n1) Сумма всех внешних сил равна нулю (условие равновесия относительно поступательного движения).\n2) Сумма моментов сил равна нулю (правило моментов — условие равновесия относительно вращательного движения).\nТакже применим третий закон Ньютона для описания взаимодействия между стержнем и опорами.\nРазмеры шариков малы по сравнению с размером стержня, поэтому описываем шарики моделью материальной точки.\n\nРешение:\nЗапишем условия равновесия с учётом равенства нулю геометрической суммы сил и алгебраической суммы моментов сил.\nПусть N₁ — сила реакции опоры C, N₂ — сила реакции опоры D. По условию N₂ = 2N₁.\nУравнение сил: N₁ + N₂ = (m₁+m₂)g\nN₁ + 2N₁ = 0,5·10\n3N₁ = 5 → N₁ = 5/3 Н, N₂ = 10/3 Н\n\nУравнение моментов относительно точки C:\nN₂·l = m₁g·x + m₂g·(x+L)\nгде x — расстояние от C до m₁ (x = AC = 0,2 м), L — длина стержня.\n(10/3)·0,6 = 0,2·10·0,2 + 0,3·10·(0,2+L)\n2 = 0,4 + 3·(0,2+L)\n2 = 0,4 + 0,6 + 3L\n2 = 1 + 3L\n3L = 1\nL = 1/3 м\n\nПересчёт с правильным расположением: пусть m₁ на конце A (слева от C на расстоянии AC=0,2), m₂ на конце B (справа от D). Тогда AB = AC + CD + DB = 0,2 + 0,6 + DB.\nМоменты относительно C: N₂·0,6 + m₁g·0,2 = m₂g·(0,6+DB)\n(10/3)·0,6 + 0,2·10·0,2 = 0,3·10·(0,6+DB)\n2 + 0,4 = 3·(0,6+DB)\n2,4 = 1,8 + 3DB\n3DB = 0,6 → DB = 0,2 м\nL = AC + CD + DB = 0,2 + 0,6 + 0,2 = 1 м\nОтвет: 1 м" }
+  { id: 1, q: "Материальная точка движется по окружности радиусом R с постоянной по модулю скоростью v. Во сколько раз уменьшится скорость точки, если центростремительное ускорение уменьшить в 2 раза, а радиус окружности в 8 раз увеличить?", answer: "4", type: "short",
+    exp: "a = v²/R → v = √(aR). Новое: v' = √((a/2)·(R/8)) = √(aR/16) = v/4. Уменьшится в 4 раза." },
+  { id: 2, q: "Два маленьких шарика массой m каждый находятся на расстоянии r друг от друга и притягиваются с силой 8 нН. Каков модуль сил гравитационного притяжения двух других шариков, если масса каждого 2m, а расстояние r/2?", answer: "128", type: "short",
+    exp: "F = Gm²/r² = 8 нН. F' = G(2m)²/(r/2)² = 16·Gm²/r² = 16·8 = 128 нН." },
+  { id: 3, q: "Тело массой 2 кг, брошенное вертикально вверх, достигло максимальной высоты 10 м. Какой кинетической энергией обладало тело сразу после броска? Сопротивлением воздуха пренебречь.", answer: "200", type: "short",
+    exp: "По закону сохранения энергии: Eₖ = mgh = 2·10·10 = 200 Дж." },
+  { id: 4, q: "Коромысло весов, к которому подвешены на нитях два груза, находится в равновесии. Массу второго груза уменьшили в 4 раза. Во сколько раз нужно увеличить плечо d₂, чтобы равновесие сохранилось? (Коромысло и нити считать невесомыми.)", image: "task4.png", answer: "4", type: "short",
+    exp: "Условие равновесия: m₁g·d₁ = m₂g·d₂. Если m₂' = m₂/4, то d₂' = 4·d₂." },
+  { id: 5, q: "Мальчик поднимает вверх гирю массой 10 кг, действуя на неё постоянной силой 120 Н, направленной вертикально вверх. Выберите все верные утверждения.\n1) Равнодействующая сил, действующих на гирю, равна 20 Н и направлена вертикально вверх.\n2) Сила, с которой гиря действует на мальчика, равна 100 Н и направлена вертикально вниз.\n3) Гиря действует на руку мальчика с силой 120 Н, направленной вертикально вниз.\n4) Если мальчик приложит к гире силу 102 Н, направленную вертикально вверх, он не сможет её поднять.\n5) Ускорение гири равно 8 м/с².", answer: "13", type: "short",
+    exp: "1) R = F − mg = 120 − 100 = 20 Н вверх ✓\n2) По 3-му закону Ньютона сила равна 120 Н, а не 100 ✗\n3) Гиря давит на руку с силой 120 Н ✓\n4) Для подъёма нужно F > mg = 100 Н; 102 > 100, значит поднимет ✗\n5) a = R/m = 20/10 = 2 м/с², а не 8 ✗\nОтвет: 13" },
+  { id: 6, q: "Груз пружинного маятника совершает гармонические колебания между точками 1 и 3. Как меняются модуль скорости груза и потенциальная энергия пружины при движении груза от точки 2 к точке 1?\nДля каждой величины определите характер изменения: 1) увеличилась 2) уменьшилась 3) не изменилась", image: "task6.png", answer: "21", type: "short",
+    exp: "Точка 2 — положение равновесия (макс. скорость, мин. Eₚ). Точка 1 — крайнее положение (v = 0, макс. Eₚ). При движении 2→1: скорость уменьшается (2), потенциальная энергия увеличивается (1)." },
+  { id: 7, q: "Давление разреженного газа в сосуде увеличили вдвое, при этом абсолютная температура газа была уменьшена в 4 раза. Во сколько раз увеличили концентрацию молекул газа?", answer: "8", type: "short",
+    exp: "p = nkT → n = p/(kT). n'/n = (p'/p)·(T/T') = 2·4 = 8." },
+  { id: 8, q: "Рабочее тело тепловой машины за один цикл отдаёт холодильнику количество теплоты 60 Дж и совершает работу 30 Дж. Какое количество теплоты получает рабочее тело от нагревателя за два цикла?", answer: "90", type: "short",
+    exp: "За цикл: Qн = Qх + A = 60 + 30 = 90 Дж." },
+  { id: 9, q: "На рисунке показаны два процесса, проведённых с одним и тем же количеством газообразного неона (p — давление, V — объём). Выберите все верные утверждения.\n1) В процессе 2 абсолютная температура неона изобарно увеличилась в 2 раза.\n2) В процессе 1 плотность неона увеличилась в 5 раз.\n3) Работа, совершённая неоном, в обоих процессах одинакова.\n4) В процессе 1 объём неона изобарно увеличился в 4 раза.\n5) В процессе 2 концентрация молекул неона увеличилась в 2 раза.", image: "task9.png", answer: "13", type: "short",
+    exp: "Анализ графиков p-V даёт верные утверждения 1 и 3. Ответ: 13" },
+  { id: 10, q: "В сосуде неизменного объёма находилась смесь двух идеальных газов, по 2 моль каждого. Половину содержимого выпустили, затем добавили 1 моль второго газа. Температура неизменна. Как изменились парциальное давление второго газа и суммарное давление? 1) увеличивается 2) уменьшается 3) не изменяется", answer: "32", type: "short",
+    exp: "До: ν₁=2, ν₂=2. После выпуска половины: ν₁=1, ν₂=1. После добавления: ν₁=1, ν₂=2. Парциальное p₂ было 2RT/V, стало 2RT/V → не изменилось (3). Суммарное было 4RT/V, стало 3RT/V → уменьшилось (2). Ответ: 32" },
+  { id: 11, q: "Во сколько раз изменится сила взаимодействия двух точечных зарядов, если один заряд уменьшить в 2 раза, а расстояние увеличить в 4 раза?", answer: "32", type: "short",
+    exp: "F = kq₁q₂/r². F' = k(q₁/2)q₂/(4r)² = F/32. Уменьшится в 32 раза." },
+  { id: 12, q: "Ток какой силы должен протекать через катушку индуктивностью 0,5 Гн, чтобы энергия магнитного поля была равна 40 мДж?", answer: "0.4", type: "short",
+    exp: "W = LI²/2 → I = √(2W/L) = √(2·0,04/0,5) = √0,16 = 0,4 А." },
+  { id: 13, q: "В идеальном колебательном контуре напряжение на конденсаторе меняется по закону Uс = U₀cosωt, где U₀ = 2,5 В, ω = 400π с⁻¹. Определите период колебаний.", answer: "0.005", type: "short",
+    exp: "T = 2π/ω = 2π/(400π) = 1/200 = 0,005 с." },
+  { id: 14, q: "От деревянного кольца №1 отодвигают южный полюс полосового магнита, а от медного кольца №2 — северный полюс такого же магнита. Выберите все правильные утверждения.\n1) В кольце №2 возникает индукционный ток.\n2) В кольце №1 индукционный ток не возникает.\n3) Кольцо №2 отталкивается от магнита.\n4) Кольцо №1 не взаимодействует с магнитом.\n5) В кольце №1 возникает электростатическая индукция.", image: "task14.png", answer: "124", type: "short",
+    exp: "Дерево — диэлектрик, ток не возникает (2 ✓). В медном кольце при изменении потока возникает ток (1 ✓). Кольцо №1 не взаимодействует с магнитом (4 ✓). Ответ: 124" },
+  { id: 15, q: "Плоская световая волна переходит из воздуха в глицерин. Что происходит с периодом колебаний и длиной волны? 1) увеличится 2) уменьшится 3) не изменится", image: "task15.png", answer: "32", type: "short",
+    exp: "Период (частота) при переходе между средами не меняется (3). Скорость в глицерине меньше → длина волны уменьшается (2). Ответ: 32" },
+  { id: 16, q: "Период полураспада изотопа ²⁸₁₂Mg составляет 21 ч. За сколько часов число атомов уменьшится в 4 раза?", answer: "42", type: "short",
+    exp: "N = N₀/2ⁿ; N₀/N = 4 = 2² → n = 2 периода. t = 2·21 = 42 ч." },
+  { id: 17, q: "Фотоэлемент сначала освещали оранжевым светом, затем синим. Как изменились длина волны «красной границы» фотоэффекта и модуль запирающего напряжения? 1) увеличится 2) уменьшится 3) не изменится", answer: "31", type: "short",
+    exp: "Красная граница λкр = hc/Aвых — характеристика материала, не меняется (3). Синий свет имеет бо́льшую частоту → большее запирающее напряжение (1). Ответ: 31" },
+  { id: 18, q: "Выберите все верные утверждения.\n1) Импульс тела равен произведению массы на ускорение.\n2) Теплопроводность происходит за счёт переноса вещества в струях.\n3) Сила взаимодействия точечных зарядов прямо пропорциональна квадрату расстояния.\n4) Колебания гармонические, если заряд меняется по закону синуса или косинуса.\n5) β-излучение — поток электронов или позитронов при распаде ядер.", answer: "45", type: "short",
+    exp: "1) p = mv, не ma ✗ 2) Это конвекция ✗ 3) F ∝ 1/r², обратно ✗ 4) ✓ 5) ✓. Ответ: 45" },
+  { id: 19, q: "Динамометром измеряют силу тяжести, действующую на пластину. Погрешность измерения равна цене деления. Какова сила тяжести по показаниям динамометра? (формат: значение±погрешность)", image: "task19.png", answer: "1.6±0.1", type: "short",
+    exp: "Показание 1,6 Н, цена деления 0,1 Н. Ответ: (1,6 ± 0,1) Н." },
+  { id: 20, q: "Ученику нужно обнаружить зависимость объёма газа от его массы. Есть пять сосудов с манометрами, наполненных одним газом при разных температуре и давлении. Какие два сосуда взять?", image: "task20.png", answer: "23", type: "short",
+    exp: "Нужно менять массу, оставив p и T одинаковыми. Подходят сосуды 2 и 3." },
+  { id: 21, q: "Между двумя металлическими вертикальными пластинами на длинной шёлковой нити подвешена лёгкая незаряженная гильза. К пластинам приложили постоянное высокое напряжение, гильза пришла в движение. Опишите движение гильзы и объясните его, опираясь на законы электростатики и механики.", image: "task21.png", answer: "Гильза начнёт двигаться влево, после касания пластины станет двигаться вправо, затем — опять влево. Начнутся колебания гильзы между пластинами.", type: "essay",
+    exp: "Сила взаимодействия заряженных тел уменьшается с расстоянием, поэтому притяжение ближних сторон гильзы больше отталкивания дальних. Равнодействующая сил Кулона направлена к ближайшей пластине — гильза движется к ней. При касании гильза приобретает заряд той же полярности, отталкивается и летит к противоположной пластине, меняет заряд и возвращается. Движение периодически повторяется — начинаются колебания." },
+  { id: 22, q: "Тележка массой 30 кг движется со скоростью 2 м/с по гладкой горизонтальной дороге. Мальчик массой 50 кг догоняет тележку и запрыгивает на неё. С какой скоростью относительно дороги должен бежать мальчик, если после взаимодействия тележка стала двигаться со скоростью 3 м/с?", answer: "3.6", type: "essay",
+    exp: "Закон сохранения импульса:\nm₁v₁ + m₂v₂ = (m₁+m₂)v\n30·2 + 50·v₂ = 80·3\n60 + 50v₂ = 240 → v₂ = 3,6 м/с" },
+  { id: 23, q: "Действительное изображение предмета, полученное собирающей линзой, находится на расстоянии 12 см от линзы. Расстояние от линзы до предмета 0,05 м. Определите оптическую силу линзы.", answer: "28.33", type: "essay",
+    exp: "D = 1/f + 1/d = 1/0,12 + 1/0,05 = 8,33 + 20 = 28,33 дптр" },
+  { id: 24, q: "В горизонтальном цилиндре под поршнем массой 20 кг и площадью 100 см² находится идеальный газ. Расстояние от поршня до дна 55 см. На какое расстояние сместится поршень, если цилиндр начать двигать с ускорением 5 м/с²? p₀ = 100 кПа, температура неизменна, трение пренебрежимо.", image: "task24.png", answer: "5.5", type: "essay",
+    exp: "p₂ = p₀ + Ma/S = 10⁵ + 20·5/0,01 = 1,1·10⁵ Па.\nИзотерма: p₀·l = p₂·(l − Δl) → l = 1,1(l − Δl) → Δl = 0,1·55/1,1 = 5,5 см." },
+  { id: 25, q: "Какая тепловая мощность выделяется на лампе 4? R₁ = 20 Ом (лампы 1 и 2), R₂ = 10 Ом (лампы 3 и 4), r = 5 Ом, ЭДС = 100 В.", image: "task25.png", answer: "62.5", type: "essay",
+    exp: "Схема эквивалентна двум последовательным параллельным участкам.\nR₀ = (R₁+R₂)/2 = 15 Ом.\nI = ЭДС/(R₀+r) = 100/20 = 5 А.\nI₄ = I/2 = 2,5 А.\nP = I₄²·R₂ = 6,25·10 = 62,5 Вт." },
+  { id: 26, q: "Два шара массами m₁ = 0,2 кг и m₂ = 0,3 кг закреплены на концах невесомого стержня AB, расположенного горизонтально на опорах C и D. Расстояние между опорами l = 0,6 м, AC = 0,2 м. Чему равна длина стержня L, если сила давления на опору D в 2 раза больше, чем на опору C?", image: "task26.png", answer: "1", type: "essay",
+    exp: "N₁ + N₂ = (m₁+m₂)g = 5 Н; N₂ = 2N₁ → N₁ = 5/3 Н, N₂ = 10/3 Н.\nМоменты относительно C (m₁ слева от C на 0,2 м, m₂ справа от D на DB):\nN₂·0,6 + m₁g·0,2 = m₂g·(0,6+DB)\n2 + 0,4 = 3(0,6+DB) → DB = 0,2 м.\nL = AC + CD + DB = 0,2 + 0,6 + 0,2 = 1 м." }
 ];
 
-const SECTIONS = [
-  { name: "Механика", subs: ["Кинематика", "Динамика", "Законы сохранения", "Статика", "Механические колебания и волны"] },
-  { name: "МКТ и термодинамика", subs: ["МКТ", "Термодинамика"] },
-  { name: "Электродинамика", subs: ["Электростатика", "Постоянный ток", "Магнетизм", "Электромагнитная индукция", "ЭМ колебания и волны"] },
-  { name: "Оптика", subs: ["Геометрическая оптика", "Волновая оптика"] },
-  { name: "Квантовая физика", subs: ["Фотоны и атом", "Ядерная физика"] },
-  { name: "СТО", subs: ["Основы СТО"] },
-  { name: "Астрофизика", subs: ["Солнечная система", "Звёзды", "Космология"] }
+// Все доступные пробники (можно расширять)
+const AVAILABLE_EXAMS = [
+  { id: "1", title: "Пробник №1", desc: "26 задач · 3 ч 55 мин" }
 ];
+
+const SECTIONS = [...new Set(TASKS.map(t => t.section))];
 
 const USERS = {
   "Матвей": { password: "123", role: "student" },
@@ -647,101 +797,41 @@ const USERS = {
   "Админ": { password: "1", role: "admin" }
 };
 
-const FONT_FAMILIES = {
-  sans: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif",
+const FONTS = {
+  sans: "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
   serif: "Georgia, 'Times New Roman', serif",
-  mono: "'SF Mono', Monaco, 'Consolas', monospace"
+  mono: "'SF Mono', Monaco, Consolas, monospace"
 };
 
-let currentUser = null, userRole = "student", userTheme = "light";
-let userFontSize = 16, userLineHeight = 1.6, userFontFamily = "sans";
+const EXAM_DURATION = 3*3600 + 55*60; // 3:55
+
+// ==================== СОСТОЯНИЕ ====================
+let currentUser = null, userRole = "student";
+let userTheme = "dark", userFontSize = 15, userLineHeight = 1.6, userFontFamily = "sans";
 let timerSeconds = 0, timerRunning = false;
 let lastActivity = Date.now(), pauseStart = null, timerInterval = null;
 let currentTask = null, taskStartTime = null, selectedOption = null;
 let currentRecipient = null;
-let examTimer = null, examTimeLeft = 0, examRunning = false;
+let examTimer = null, examRunning = false;
 let currentExamId = null, currentExamTaskNum = 1;
-let examAnswers = {};
+let examAnswers = {}, examDeadline = 0; // deadline = абсолютное время окончания
+let saveInterval = null;
 
-// ==================== СИНХРОНИЗАЦИЯ С FIREBASE ====================
-function startStudentSync() {
-  if (!firebaseReady) return;
-  db.ref('users/' + currentUser).on('value', snap => {
-    const v = snap.val();
-    if (v) localStorage.setItem('physics_' + currentUser, JSON.stringify(v));
-  });
-  db.ref('results/' + currentUser).on('value', snap => {
-    const v = snap.val();
-    if (v) localStorage.setItem('results_' + currentUser, JSON.stringify(v));
-  });
-  db.ref('examResults/' + currentUser).on('value', snap => {
-    const v = snap.val();
-    if (v) localStorage.setItem('exam_results_' + currentUser, JSON.stringify(v));
-  });
-  db.ref('completedExams/' + currentUser).on('value', snap => {
-    const v = snap.val();
-    if (v) localStorage.setItem('completed_exams_' + currentUser, JSON.stringify(v));
-  });
-  db.ref('assignedExams/' + currentUser).on('value', snap => {
-    const v = snap.val();
-    if (v) {
-      const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
-      assigned[currentUser] = v;
-      localStorage.setItem('assigned_exams', JSON.stringify(assigned));
-    }
-  });
-  db.ref('messages/' + currentUser).on('value', snap => {
-    const v = snap.val();
-    if (v) {
-      localStorage.setItem('messages_' + currentUser, JSON.stringify(v));
-      updateMessageBadge();
-      if (document.getElementById('messagesModal').classList.contains('show')) renderMessages();
-    }
-  });
-}
+// ==================== ИКОНКИ ====================
+const ICON = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>',
+  pause: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>',
+  clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>'
+};
 
-function startAdminSync() {
-  if (!firebaseReady) return;
-  db.ref('users').on('value', snap => {
-    const all = snap.val() || {};
-    for (const u in all) localStorage.setItem('physics_' + u, JSON.stringify(all[u]));
-    refreshAdminIfOpen();
-  });
-  db.ref('results').on('value', snap => {
-    const all = snap.val() || {};
-    for (const u in all) localStorage.setItem('results_' + u, JSON.stringify(all[u]));
-    refreshAdminIfOpen();
-  });
-  db.ref('examResults').on('value', snap => {
-    const all = snap.val() || {};
-    for (const u in all) localStorage.setItem('exam_results_' + u, JSON.stringify(all[u]));
-    refreshAdminIfOpen();
-  });
-  db.ref('completedExams').on('value', snap => {
-    const all = snap.val() || {};
-    for (const u in all) localStorage.setItem('completed_exams_' + u, JSON.stringify(all[u]));
-  });
-  db.ref('assignedExams').on('value', snap => {
-    const all = snap.val() || {};
-    const merged = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
-    for (const u in all) merged[u] = all[u];
-    localStorage.setItem('assigned_exams', JSON.stringify(merged));
-  });
-  db.ref('messages').on('value', snap => {
-    const all = snap.val() || {};
-    for (const u in all) localStorage.setItem('messages_' + u, JSON.stringify(all[u]));
-    if (document.getElementById('chatModal').classList.contains('show') && currentRecipient) renderAdminChat(currentRecipient);
-  });
-}
-
-function refreshAdminIfOpen() {
-  if (document.getElementById('adminModal').classList.contains('show')) renderAdminContent();
-}
+// ==================== ВХОД ====================
 function tryLogin() {
   const login = document.getElementById('loginInput').value.trim();
   const pass = document.getElementById('passwordInput').value;
   const err = document.getElementById('loginError');
-  if (!login || !pass) { err.textContent = '⚠ Заполни оба поля!'; return; }
+  if (!login || !pass) { err.textContent = 'Заполните оба поля'; return; }
   if (USERS[login] && USERS[login].password === pass) {
     currentUser = login;
     userRole = USERS[login].role;
@@ -749,38 +839,25 @@ function tryLogin() {
     err.textContent = '';
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('app').style.display = 'flex';
-    document.getElementById('userName').textContent = '👤 ' + currentUser;
-    if (userRole === 'admin') {
-      document.getElementById('adminBadge').style.display = 'inline';
-      document.getElementById('adminBtn').style.display = 'block';
-      document.getElementById('msgBtn').style.display = 'none';
-      startAdminSync();
-    } else {
-      document.getElementById('adminBadge').style.display = 'none';
-      document.getElementById('adminBtn').style.display = 'none';
-      document.getElementById('msgBtn').style.display = 'block';
-      startStudentSync();
-    }
-    showSections();
+    document.getElementById('userChip').textContent = currentUser;
+    const isAdmin = userRole === 'admin';
+    document.getElementById('roleBadge').style.display = isAdmin ? 'inline-block' : 'none';
+    document.getElementById('adminBtn').style.display = isAdmin ? 'flex' : 'none';
+    document.getElementById('msgBtn').style.display = isAdmin ? 'none' : 'flex';
+    if (isAdmin) startAdminSync(); else startStudentSync();
     startTimer();
-    timerRunning = false;
-    updateTimerDisplay();
-    updateMessageBadge();
     updateSyncStatus();
-    toast('👋 Привет, ' + currentUser + '!');
+    updateMessageBadge();
+    showHome();
+    toast('Добро пожаловать, ' + currentUser, 'ok');
   } else {
-    err.textContent = '❌ Неверный логин или пароль!';
+    err.textContent = 'Неверный логин или пароль';
   }
-}
-
-function updateSyncStatus() {
-  const el = document.getElementById('syncStatus');
-  if (firebaseReady) { el.textContent = '☁️ Синхронизировано'; el.className = 'online'; }
-  else { el.textContent = '💾 Локально'; el.className = 'offline'; }
 }
 
 function logout() {
   saveUserData();
+  stopExamSaveLoop();
   currentUser = null; userRole = 'student'; timerRunning = false;
   clearInterval(timerInterval); timerInterval = null;
   document.getElementById('app').style.display = 'none';
@@ -788,248 +865,359 @@ function logout() {
   document.getElementById('loginInput').value = '';
   document.getElementById('passwordInput').value = '';
   document.getElementById('loginError').textContent = '';
-  document.getElementById('adminBadge').style.display = 'none';
-  document.getElementById('adminBtn').style.display = 'none';
-  document.getElementById('msgBtn').style.display = 'block';
 }
 
+// ==================== FIREBASE SYNC ====================
+function startStudentSync() {
+  if (!firebaseReady) return;
+  ['users','results','examResults','completedExams','assignedExams','examStates','messages'].forEach(node => {
+    db.ref(node + '/' + currentUser).on('value', snap => {
+      const v = snap.val();
+      if (v === null) return;
+      const key = node === 'examStates' ? 'exam_state_' : node === 'examResults' ? 'exam_results_' : node === 'completedExams' ? 'completed_exams_' : node === 'results' ? 'results_' : node === 'messages' ? 'messages_' : 'physics_';
+      localStorage.setItem(key + currentUser, JSON.stringify(v));
+      if (node === 'messages') { updateMessageBadge(); if (isModalOpen('messagesModal')) renderMessages(); }
+      if (node === 'assignedExams' && isModalOpen('assignModal')) {} // admin side
+    });
+  });
+}
+
+function startAdminSync() {
+  if (!firebaseReady) return;
+  ['users','results','examResults','completedExams','assignedExams','examStates','messages'].forEach(node => {
+    db.ref(node).on('value', snap => {
+      const all = snap.val() || {};
+      const key = node === 'examStates' ? 'exam_state_' : node === 'examResults' ? 'exam_results_' : node === 'completedExams' ? 'completed_exams_' : node === 'results' ? 'results_' : node === 'messages' ? 'messages_' : 'physics_';
+      for (const u in all) localStorage.setItem(key + u, JSON.stringify(all[u]));
+      if (isModalOpen('adminModal')) renderAdminContent();
+      if (isModalOpen('assignModal') && currentRecipient) renderAssignList(currentRecipient);
+      if (isModalOpen('chatModal') && currentRecipient) renderAdminChat(currentRecipient);
+    });
+  });
+}
+
+function updateSyncStatus() {
+  const pill = document.getElementById('syncPill');
+  const text = document.getElementById('syncText');
+  if (firebaseReady) { pill.className = 'sync-pill on'; text.textContent = 'Синхронизировано'; }
+  else { pill.className = 'sync-pill off'; text.textContent = 'Локально'; }
+}
+
+// ==================== ДАННЫЕ ПОЛЬЗОВАТЕЛЯ ====================
 function loadUserData() {
-  const data = JSON.parse(localStorage.getItem('physics_' + currentUser) || '{}');
-  timerSeconds = data.timer || 0;
-  userTheme = data.theme || 'light';
-  userFontSize = data.fontSize || 16;
-  userLineHeight = data.lineHeight || 1.6;
-  userFontFamily = data.fontFamily || 'sans';
-  applyTheme(userTheme); applyTextSettings(); updateTimerDisplay();
+  const d = JSON.parse(localStorage.getItem('physics_' + currentUser) || '{}');
+  timerSeconds = d.timer || 0;
+  userTheme = d.theme || 'dark';
+  userFontSize = d.fontSize || 15;
+  userLineHeight = d.lineHeight || 1.6;
+  userFontFamily = d.fontFamily || 'sans';
+  applyTheme(userTheme);
+  applyTextSettings();
+  updateTimerDisplay();
 }
 
 function saveUserData() {
   if (!currentUser) return;
-  const data = JSON.parse(localStorage.getItem('physics_' + currentUser) || '{}');
-  data.timer = timerSeconds; data.theme = userTheme;
-  data.fontSize = userFontSize; data.lineHeight = userLineHeight;
-  data.fontFamily = userFontFamily;
-  localStorage.setItem('physics_' + currentUser, JSON.stringify(data));
-  DB.set('users/' + currentUser, data);
+  const d = JSON.parse(localStorage.getItem('physics_' + currentUser) || '{}');
+  d.timer = timerSeconds; d.theme = userTheme;
+  d.fontSize = userFontSize; d.lineHeight = userLineHeight; d.fontFamily = userFontFamily;
+  localStorage.setItem('physics_' + currentUser, JSON.stringify(d));
+  DB.set('users/' + currentUser, d);
 }
 
 function applyTextSettings() {
-  const root = document.documentElement;
-  root.style.setProperty('--font-size-base', userFontSize + 'px');
-  root.style.setProperty('--line-height-base', userLineHeight);
-  root.style.setProperty('--font-family-base', FONT_FAMILIES[userFontFamily] || FONT_FAMILIES.sans);
-  document.querySelectorAll('#fontSizeOptions .setting-btn').forEach(btn => {
-    btn.classList.toggle('active', parseInt(btn.dataset.size) === userFontSize);
-  });
-  document.querySelectorAll('#lineHeightOptions .setting-btn').forEach(btn => {
-    btn.classList.toggle('active', parseFloat(btn.dataset.line) === userLineHeight);
-  });
-  document.querySelectorAll('#fontFamilyOptions .setting-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.font === userFontFamily);
-  });
+  const r = document.documentElement;
+  r.style.setProperty('--fs', userFontSize + 'px');
+  r.style.setProperty('--lh', userLineHeight);
+  r.style.setProperty('--font', FONTS[userFontFamily] || FONTS.sans);
+  document.querySelectorAll('#fsOpts .chip').forEach(b => b.classList.toggle('on', +b.dataset.s === userFontSize));
+  document.querySelectorAll('#lhOpts .chip').forEach(b => b.classList.toggle('on', +b.dataset.l === userLineHeight));
+  document.querySelectorAll('#ffOpts .chip').forEach(b => b.classList.toggle('on', b.dataset.f === userFontFamily));
 }
 
-function resetTextSettings() {
-  userFontSize = 16; userLineHeight = 1.6; userFontFamily = 'sans';
-  applyTextSettings(); saveUserData(); toast('🔄 Настройки сброшены');
+function resetText() {
+  userFontSize = 15; userLineHeight = 1.6; userFontFamily = 'sans';
+  applyTextSettings(); saveUserData(); toast('Настройки сброшены', 'ok');
+}
+
+function applyTheme(t) {
+  userTheme = t;
+  if (t === 'dark') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('.theme-dot').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  saveUserData();
 }
 
 function getResults() { return JSON.parse(localStorage.getItem('results_' + currentUser) || '[]'); }
-function saveResult(result) {
-  const results = getResults();
-  results.push(result);
-  localStorage.setItem('results_' + currentUser, JSON.stringify(results));
-  DB.set('results/' + currentUser, results);
+function saveResult(r) {
+  const res = getResults(); res.push(r);
+  localStorage.setItem('results_' + currentUser, JSON.stringify(res));
+  DB.set('results/' + currentUser, res);
 }
 
+// ==================== ТАЙМЕР ====================
 function startTimer() {
   if (timerInterval) return;
   timerInterval = setInterval(() => {
     const now = Date.now();
     if (timerRunning && !examRunning && (now - lastActivity) > 10*60*1000) {
-      timerRunning = false; pauseStart = now; updateTimerDisplay(); saveUserData();
-      showPauseModal('10 минут бездействия');
+      timerRunning = false; pauseStart = now;
+      updateTimerDisplay(); saveUserData();
+      openModal('pauseModal');
+      document.getElementById('awayTimeText').textContent = 'Вы отсутствовали более 10 минут';
     }
-    if (timerRunning && !examRunning) { timerSeconds++; updateTimerDisplay(); if (timerSeconds % 10 === 0) saveUserData(); }
+    if (timerRunning && !examRunning) {
+      timerSeconds++; updateTimerDisplay();
+      if (timerSeconds % 10 === 0) saveUserData();
+    }
   }, 1000);
 }
 
 function toggleTimer() {
-  if (examRunning) { toast('⚠ Нельзя остановить таймер во время пробника!'); return; }
-  if (timerRunning) {
-    timerRunning = false; pauseStart = Date.now(); updateTimerDisplay(); saveUserData();
-    toast('⏸ Таймер остановлен.');
-  } else {
-    timerRunning = true; lastActivity = Date.now(); pauseStart = null; updateTimerDisplay();
-    toast('▶ Таймер запущен!');
-  }
+  if (examRunning) { toast('Таймер пробника идёт отдельно', 'err'); return; }
+  timerRunning = !timerRunning;
+  if (timerRunning) { lastActivity = Date.now(); pauseStart = null; toast('Таймер запущен', 'ok'); }
+  else { pauseStart = Date.now(); toast('Таймер остановлен'); }
+  updateTimerDisplay(); saveUserData();
 }
 
 function resumeFromPause() {
   timerRunning = true; lastActivity = Date.now(); pauseStart = null;
-  updateTimerDisplay(); closePauseModal(); toast('▶ Таймер запущен!');
-}
-
-function closePauseModal() { document.getElementById('pauseModal').classList.remove('show'); }
-
-function showPauseModal(awayText) {
-  document.getElementById('awayTimeText').textContent = 'Ты отсутствовал: ' + awayText;
-  document.getElementById('pauseModal').classList.add('show');
+  updateTimerDisplay(); closeModal('pauseModal'); toast('Таймер запущен', 'ok');
 }
 
 function updateTimerDisplay() {
+  const t = document.getElementById('timer');
   const h = String(Math.floor(timerSeconds/3600)).padStart(2,'0');
   const m = String(Math.floor((timerSeconds%3600)/60)).padStart(2,'0');
   const s = String(timerSeconds%60).padStart(2,'0');
-  document.getElementById('timer').textContent = h + ':' + m + ':' + s;
-  document.getElementById('timer').classList.toggle('paused', !timerRunning && !examRunning);
+  t.textContent = h + ':' + m + ':' + s;
+  t.classList.toggle('off', !timerRunning && !examRunning);
   const btn = document.getElementById('timerToggle');
-  btn.textContent = timerRunning ? '⏸' : '▶';
-  btn.classList.toggle('paused', !timerRunning);
-  btn.disabled = examRunning;
+  btn.classList.toggle('running', timerRunning);
+  document.getElementById('toggleIcon').outerHTML = timerRunning
+    ? '<svg id="toggleIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>'
+    : '<svg id="toggleIcon" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
 }
 
 function registerActivity() { lastActivity = Date.now(); }
-['mousemove','keydown','click','touchstart','scroll'].forEach(ev => window.addEventListener(ev, registerActivity, {passive:true}));
+['mousemove','keydown','click','touchstart','scroll'].forEach(ev => window.addEventListener(ev, registerActivity, { passive: true }));
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && timerRunning && !examRunning) {
     timerRunning = false; pauseStart = Date.now(); updateTimerDisplay(); saveUserData();
   } else if (!document.hidden && pauseStart && !examRunning) {
-    const awaySec = Math.floor((Date.now() - pauseStart)/1000);
-    const awayMin = Math.floor(awaySec/60);
-    const awayHours = Math.floor(awayMin/60);
-    let t = awayHours > 0 ? awayHours + ' ч ' + (awayMin%60) + ' мин' : awayMin > 0 ? awayMin + ' мин ' + (awaySec%60) + ' с' : awaySec + ' с';
-    showPauseModal(t);
+    const sec = Math.floor((Date.now() - pauseStart)/1000);
+    const min = Math.floor(sec/60), hr = Math.floor(min/60);
+    const t = hr > 0 ? hr + ' ч ' + (min%60) + ' мин' : min > 0 ? min + ' мин ' + (sec%60) + ' с' : sec + ' с';
+    document.getElementById('awayTimeText').textContent = 'Вы отсутствовали: ' + t;
+    openModal('pauseModal');
   }
 });
 
-function showSections() {
-  const main = document.getElementById('mainContent');
-  let html = '<h2>📚 Выбери раздел</h2><div class="section-list">';
-  SECTIONS.forEach(s => {
-    const count = TASKS.filter(t => t.section === s.name).length;
-    html += '<div class="section-card" onclick="showSection(\'' + s.name + '\')"><h3>' + s.name + '</h3><div class="count">📝 ' + count + ' задач</div></div>';
+// ==================== МОДАЛКИ ====================
+function openModal(id) { document.getElementById(id).classList.add('show'); }
+function closeModal(id) { document.getElementById(id).classList.remove('show'); }
+function isModalOpen(id) { return document.getElementById(id).classList.contains('show'); }
+
+// Клик по фону закрывает модалку (кроме data-nobackdrop)
+document.querySelectorAll('.modal').forEach(m => {
+  m.addEventListener('click', e => {
+    if (e.target === m && !m.hasAttribute('data-nobackdrop')) m.classList.remove('show');
   });
-  html += '<div class="section-card" onclick="showExamList()" style="background:linear-gradient(135deg,var(--warning),#f97316);color:white"><h3>📝 Пробники</h3><div class="count" style="color:white">Доступные пробники</div></div>';
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') document.querySelectorAll('.modal.show').forEach(m => { if (!m.hasAttribute('data-nobackdrop')) m.classList.remove('show'); });
+});
+
+// ==================== ГЛАВНАЯ ====================
+function showHome() {
+  const main = document.getElementById('mainContent');
+  let html = '<div class="page-title">Разделы физики</div><div class="page-sub">Выберите раздел для тренировки</div><div class="grid">';
+  SECTIONS.forEach(s => {
+    const count = TASKS.filter(t => t.section === s).length;
+    html += '<div class="card" onclick="showSection(\'' + s + '\')"><h4>' + s + '</h4><div class="meta">' + count + ' задач</div></div>';
+  });
+  html += '<div class="card accent" onclick="showExamList()"><h4>Пробники</h4><div class="meta">Полные варианты ЕГЭ</div></div>';
   html += '</div>';
   main.innerHTML = html;
 }
 
 function showSection(name) {
-  if (!timerRunning && !examRunning) { toast('⚠ Сначала запусти таймер!'); return; }
+  if (!timerRunning && !examRunning) { toast('Сначала запустите таймер', 'err'); return; }
   const tasks = TASKS.filter(t => t.section === name);
   const main = document.getElementById('mainContent');
-  let html = '<h2>' + name + ' <button class="btn-secondary" onclick="showSections()" style="float:right">← Назад</button></h2>';
+  let html = '<button class="back" onclick="showHome()">' + ICON.back + ' Назад</button>';
+  html += '<div class="page-title">' + name + '</div><div class="page-sub">' + tasks.length + ' задач</div>';
   tasks.forEach(t => {
-    html += '<div class="task-card" onclick="showTask(\'' + t.id + '\')"><div class="meta"><span>#' + t.id + ' · ' + t.sub + '</span></div><div class="question">' + t.q + '</div></div>';
+    html += '<div class="card static" onclick="showTask(' + t.id + ')"><div class="task-head"><span class="task-tag">' + t.sub + '</span></div><div class="task-q">' + t.q + '</div></div>';
   });
   main.innerHTML = html;
 }
 
 function showTask(id) {
-  if (!timerRunning && !examRunning) { toast('⚠ Сначала запусти таймер!'); return; }
-  const task = TASKS.find(t => String(t.id) === String(id));
+  if (!timerRunning && !examRunning) { toast('Сначала запустите таймер', 'err'); return; }
+  const task = TASKS.find(t => t.id === id);
   if (!task) return;
   currentTask = task; taskStartTime = Date.now(); selectedOption = null;
   const main = document.getElementById('mainContent');
-  let html = '<div class="task-card" style="cursor:default"><div class="meta"><span>' + task.section + ' · #' + task.id + '</span><button class="btn-secondary" onclick="showSection(\'' + task.section + '\')" style="padding:6px 12px;font-size:13px">← Назад</button></div><div class="question">' + task.q + '</div>';
-  if (task.image) html += '<img src="' + task.image + '" class="task-image" onerror="this.style.display=\'none\'">';
-  html += '<div class="options">';
-  task.options.forEach((opt, i) => { html += '<div class="option" onclick="selectOption(' + i + ')">' + String.fromCharCode(1040+i) + ') ' + opt + '</div>'; });
-  html += '</div><div class="task-actions"><button class="btn-primary" onclick="checkAnswer()">✓ Проверить</button></div><div id="feedback" style="margin-top:20px"></div></div>';
+  let html = '<button class="back" onclick="showSection(\'' + task.section + '\')">' + ICON.back + ' Назад</button>';
+  html += '<div class="task"><div class="task-head"><span class="task-tag">' + task.section + ' · ' + task.sub + '</span></div>';
+  html += '<div class="task-q">' + task.q + '</div><div class="opts">';
+  task.options.forEach((o, i) => { html += '<div class="opt" onclick="selectOpt(' + i + ')">' + String.fromCharCode(1040 + i) + ') ' + o + '</div>'; });
+  html += '</div><div class="task-actions"><button class="btn" onclick="checkAnswer()">Проверить</button></div><div id="feedback"></div></div>';
   main.innerHTML = html;
 }
 
-function selectOption(i) {
-  if (document.querySelector('.option.correct')) return;
+function selectOpt(i) {
+  if (document.querySelector('.opt.ok')) return;
   selectedOption = i;
-  document.querySelectorAll('.option').forEach((el, idx) => el.classList.toggle('selected', idx === i));
+  document.querySelectorAll('.opt').forEach((el, idx) => el.classList.toggle('sel', idx === i));
 }
 
 function checkAnswer() {
-  if (selectedOption === null) { toast('⚠ Выбери вариант'); return; }
-  const correct = selectedOption === currentTask.answer;
-  document.querySelectorAll('.option').forEach((el, idx) => {
-    el.classList.add('disabled');
-    if (idx === currentTask.answer) el.classList.add('correct');
-    else if (idx === selectedOption) el.classList.add('wrong');
+  if (selectedOption === null) { toast('Выберите вариант', 'err'); return; }
+  const ok = selectedOption === currentTask.answer;
+  document.querySelectorAll('.opt').forEach((el, idx) => {
+    el.classList.add('lock');
+    if (idx === currentTask.answer) el.classList.add('ok');
+    else if (idx === selectedOption) el.classList.add('no');
   });
-  const time = Math.floor((Date.now() - taskStartTime)/1000);
-  saveResult({ date: new Date().toLocaleString('ru-RU'), taskId: currentTask.id, section: currentTask.section, sub: currentTask.sub, userAnswer: currentTask.options[selectedOption], correctAnswer: currentTask.options[currentTask.answer], correct: correct, time: time, user: currentUser });
-  const fb = document.getElementById('feedback');
-  let h = correct ? '<div style="padding:16px;background:rgba(22,163,74,.1);border-left:4px solid var(--success);border-radius:8px"><b>✅ Верно!</b></div>' : '<div style="padding:16px;background:rgba(220,38,38,.1);border-left:4px solid var(--danger);border-radius:8px"><b>❌ Неверно.</b> Правильный: <b>' + currentTask.options[currentTask.answer] + '</b></div>';
-  if (currentTask.exp) h += '<div class="solution-box"><b>📖 Решение:</b><br><br>' + currentTask.exp + '</div>';
-  fb.innerHTML = h;
+  saveResult({
+    date: new Date().toLocaleString('ru-RU'), taskId: currentTask.id,
+    section: currentTask.section, sub: currentTask.sub,
+    userAnswer: currentTask.options[selectedOption],
+    correctAnswer: currentTask.options[currentTask.answer],
+    correct: ok, time: Math.floor((Date.now() - taskStartTime)/1000), user: currentUser
+  });
+  let h = ok ? '<div class="fb-ok">Верно</div>' : '<div class="fb-no">Неверно. Правильный ответ: ' + currentTask.options[currentTask.answer] + '</div>';
+  if (currentTask.exp) h += '<div class="fb-sol">' + currentTask.exp + '</div>';
+  document.getElementById('feedback').innerHTML = h;
 }
 
 function showStats() {
-  const results = getResults(); const main = document.getElementById('mainContent');
-  const total = results.length, correct = results.filter(r => r.correct).length;
-  const accuracy = total ? Math.round(correct/total*100) : 0;
-  let html = '<h2>📊 Статистика <button class="btn-secondary" onclick="showSections()" style="float:right">← Назад</button></h2><div class="stats-grid"><div class="stat-card"><div class="value">' + total + '</div><div class="label">Решено</div></div><div class="stat-card"><div class="value">' + correct + '</div><div class="label">Правильных</div></div><div class="stat-card"><div class="value">' + accuracy + '%</div><div class="label">Точность</div></div><div class="stat-card"><div class="value">' + Math.floor(timerSeconds/60) + ' мин</div><div class="label">Время</div></div></div>';
-  if (results.length > 0) {
-    html += '<div style="overflow-x:auto"><table><thead><tr><th>Дата</th><th>Задача</th><th>Ответ</th><th>Результат</th><th>Время</th></tr></thead><tbody>';
-    results.slice().reverse().forEach(r => { html += '<tr><td>' + r.date + '</td><td>#' + r.taskId + '</td><td>' + r.userAnswer + '</td><td>' + (r.correct?'✅':'❌') + '</td><td>' + r.time + ' с</td></tr>'; });
+  const res = getResults();
+  const total = res.length, correct = res.filter(r => r.correct).length;
+  const acc = total ? Math.round(correct/total*100) : 0;
+  const main = document.getElementById('mainContent');
+  let html = '<button class="back" onclick="showHome()">' + ICON.back + ' Назад</button>';
+  html += '<div class="page-title">Статистика</div><div class="page-sub">Ваши результаты</div>';
+  html += '<div class="stat-grid"><div class="stat"><div class="v">' + total + '</div><div class="l">Решено</div></div><div class="stat"><div class="v">' + correct + '</div><div class="l">Верно</div></div><div class="stat"><div class="v">' + acc + '%</div><div class="l">Точность</div></div><div class="stat"><div class="v">' + Math.floor(timerSeconds/60) + '</div><div class="l">Минут</div></div></div>';
+  if (total) {
+    html += '<div class="tbl-wrap"><table><thead><tr><th>Дата</th><th>Задача</th><th>Ответ</th><th>Результат</th><th>Время</th></tr></thead><tbody>';
+    res.slice().reverse().forEach(r => {
+      html += '<tr><td>' + r.date + '</td><td>#' + r.taskId + '</td><td>' + r.userAnswer + '</td><td class="' + (r.correct ? 'st-ok' : 'st-no') + '">' + (r.correct ? 'Верно' : 'Неверно') + '</td><td>' + r.time + ' с</td></tr>';
+    });
     html += '</tbody></table></div>';
   }
   main.innerHTML = html;
 }
 
-function showSettings() { document.getElementById('settingsModal').classList.add('show'); }
-function closeSettings() { document.getElementById('settingsModal').classList.remove('show'); }
-
-function applyTheme(theme) {
-  userTheme = theme;
-  if (theme === 'light') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', theme);
-  document.querySelectorAll('.theme-btn').forEach(x => x.classList.remove('active'));
-  const active = document.querySelector('.theme-btn[data-t="' + theme + '"]');
-  if (active) active.classList.add('active');
-  saveUserData();
+// ==================== ПРОБНИКИ ====================
+function getExamState() { return JSON.parse(localStorage.getItem('exam_state_' + currentUser) || 'null'); }
+function saveExamState() {
+  if (!currentExamId) return;
+  const st = {
+    examId: currentExamId, deadline: examDeadline, answers: examAnswers,
+    currentTask: currentExamTaskNum, savedAt: Date.now()
+  };
+  localStorage.setItem('exam_state_' + currentUser, JSON.stringify(st));
+  DB.set('examStates/' + currentUser, st);
 }
-document.querySelectorAll('.theme-btn').forEach(b => { b.onclick = () => applyTheme(b.dataset.t); });
-document.querySelectorAll('#fontSizeOptions .setting-btn').forEach(btn => { btn.onclick = () => { userFontSize = parseInt(btn.dataset.size); applyTextSettings(); saveUserData(); }; });
-document.querySelectorAll('#lineHeightOptions .setting-btn').forEach(btn => { btn.onclick = () => { userLineHeight = parseFloat(btn.dataset.line); applyTextSettings(); saveUserData(); }; });
-document.querySelectorAll('#fontFamilyOptions .setting-btn').forEach(btn => { btn.onclick = () => { userFontFamily = btn.dataset.font; applyTextSettings(); saveUserData(); }; });
+function clearExamState() {
+  localStorage.removeItem('exam_state_' + currentUser);
+  DB.set('examStates/' + currentUser, null);
+}
+function startExamSaveLoop() {
+  stopExamSaveLoop();
+  saveInterval = setInterval(() => { saveCurrentExamAnswer(); saveExamState(); }, 10000);
+}
+function stopExamSaveLoop() { if (saveInterval) { clearInterval(saveInterval); saveInterval = null; } }
+window.addEventListener('beforeunload', () => { if (examRunning) { saveCurrentExamAnswer(); saveExamState(); } });
 
 function showExamList() {
-  const main = document.getElementById('mainContent');
   const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
-  const userExams = assigned[currentUser] || [];
+  const myExams = assigned[currentUser] || [];
   const completed = JSON.parse(localStorage.getItem('completed_exams_' + currentUser) || '[]');
-  let html = '<h2>📝 Пробники <button class="btn-secondary" onclick="showSections()" style="float:right">← Назад</button></h2>';
-  if (userExams.length === 0) {
-    html += '<div class="task-card" style="text-align:center;padding:40px"><p style="color:var(--muted)">У тебя пока нет пробников. Админ должен выдать.</p></div>';
-  } else {
-    userExams.forEach(examId => {
-      const done = completed.includes(examId);
-      html += '<div class="task-card" style="' + (done ? 'opacity:0.6;' : '') + '" onclick="' + (done ? '' : 'startExam(\'' + examId + '\')') + '"><div class="meta"><span>📝 Пробник №' + examId + '</span>' + (done ? '<span style="color:var(--success)">✅ Пройден</span>' : '<span style="color:var(--accent)">▶ Начать</span>') + '</div><div class="question">26 задач · 3 часа 55 минут</div></div>';
+  const myResults = JSON.parse(localStorage.getItem('exam_results_' + currentUser) || '{}');
+  const state = getExamState();
+  const main = document.getElementById('mainContent');
+  let html = '<button class="back" onclick="showHome()">' + ICON.back + ' Назад</button>';
+  html += '<div class="page-title">Пробники</div><div class="page-sub">Полные варианты ЕГЭ</div>';
+
+  // Активный пробник
+  if (state && !completed.includes(state.examId)) {
+    const left = Math.floor((state.deadline - Date.now())/1000);
+    if (left > 0) {
+      html += '<div class="section-head"><h3>Текущий пробник</h3></div>';
+      html += '<div class="card accent" onclick="resumeExam()"><h4>Пробник №' + state.examId + '</h4><div class="meta">Осталось ' + fmtTime(left) + ' · Продолжить</div></div>';
+    }
+  }
+
+  // Мои результаты
+  const doneIds = Object.keys(myResults);
+  if (doneIds.length) {
+    html += '<div class="section-head"><h3>Мои результаты</h3></div><div class="grid">';
+    doneIds.forEach(id => {
+      const r = myResults[id];
+      const sc = r.filter(x => x.type === 'short' && x.correct).length;
+      const st = r.filter(x => x.type === 'short').length;
+      html += '<div class="card" onclick="showMyExamResult(\'' + id + '\')"><h4>Пробник №' + id + '</h4><div class="meta">Верно ' + sc + '/' + st + ' · Завершён</div></div>';
     });
+    html += '</div>';
+  }
+
+  // Доступные
+  const avail = myExams.filter(id => !completed.includes(id) && !(state && state.examId === id && (state.deadline - Date.now())/1000 > 0));
+  if (avail.length) {
+    html += '<div class="section-head"><h3>Доступные</h3></div><div class="grid">';
+    avail.forEach(id => {
+      html += '<div class="card" onclick="startExam(\'' + id + '\')"><h4>Пробник №' + id + '</h4><div class="meta">26 задач · 3 ч 55 мин · Начать</div></div>';
+    });
+    html += '</div>';
+  }
+
+  if (!avail.length && !doneIds.length && !(state && (state.deadline - Date.now())/1000 > 0 && !completed.includes(state.examId))) {
+    html += '<div class="empty">Пробников пока нет. Администратор должен выдать вариант.</div>';
   }
   main.innerHTML = html;
 }
 
+function fmtTime(s) {
+  const h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  return String(h).padStart(2,'0') + ':' + String(m).padStart(2,'0') + ':' + String(sec).padStart(2,'0');
+}
+
 function startExam(examId) {
-  if (!timerRunning) { toast('⚠ Сначала запусти таймер!'); return; }
-  if (confirm('Начать пробник №' + examId + '?\n\n⏱ 3 часа 55 минут.\n⚠ Пауза невозможна.\n🎯 Одна попытка.')) {
-    currentExamId = examId; currentExamTaskNum = 1;
-    examTimeLeft = 3*3600 + 55*60;
-    examRunning = true; timerRunning = false; examAnswers = {};
-    updateTimerDisplay(); showExamTask(1); startExamTimer();
-  }
+  if (!timerRunning) { toast('Сначала запустите таймер', 'err'); return; }
+  if (!confirm('Начать пробник №' + examId + '?\n\nВремя: 3 ч 55 мин.\nПауза невозможна — таймер идёт даже при закрытии вкладки.\nОдна попытка.')) return;
+  currentExamId = examId; currentExamTaskNum = 1;
+  examDeadline = Date.now() + EXAM_DURATION*1000;
+  examRunning = true; timerRunning = false; examAnswers = {};
+  updateTimerDisplay(); showExamTask(1); startExamTimer(); startExamSaveLoop();
+  saveExamState();
+}
+
+function resumeExam() {
+  const st = getExamState();
+  if (!st) return;
+  const left = Math.floor((st.deadline - Date.now())/1000);
+  if (left <= 0) { finishExam(st.examId); return; }
+  currentExamId = st.examId; examDeadline = st.deadline; examAnswers = st.answers || {};
+  currentExamTaskNum = st.currentTask || 1;
+  examRunning = true; timerRunning = false;
+  updateTimerDisplay(); showExamTask(currentExamTaskNum); startExamTimer(); startExamSaveLoop();
 }
 
 function startExamTimer() {
   if (examTimer) clearInterval(examTimer);
   examTimer = setInterval(() => {
-    examTimeLeft--;
-    const h = Math.floor(examTimeLeft/3600);
-    const m = Math.floor((examTimeLeft%3600)/60);
-    const s = examTimeLeft%60;
-    document.getElementById('timer').textContent = h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
-    document.getElementById('timer').classList.remove('paused');
-    if (examTimeLeft <= 0) finishExam(currentExamId);
+    const left = Math.floor((examDeadline - Date.now())/1000);
+    document.getElementById('timer').textContent = fmtTime(Math.max(0, left));
+    document.getElementById('timer').classList.remove('off');
+    const el = document.getElementById('examClockVal');
+    if (el) el.textContent = fmtTime(Math.max(0, left));
+    if (left <= 0) finishExam(currentExamId);
   }, 1000);
 }
 
@@ -1038,318 +1226,366 @@ function saveCurrentExamAnswer() {
   const task = EXAM_TASKS.find(t => t.id === currentExamTaskNum);
   if (!task) return;
   if (task.type === 'short') {
-    const input = document.getElementById('examAnswer');
-    if (input) {
-      const val = input.value.trim();
-      if (val) examAnswers[currentExamTaskNum] = { answer: val, type: 'short' };
+    const inp = document.getElementById('examAnswer');
+    if (inp) {
+      const v = inp.value.trim();
+      if (v) examAnswers[currentExamTaskNum] = { answer: v, type: 'short' };
       else if (!examAnswers[currentExamTaskNum]) examAnswers[currentExamTaskNum] = { answer: '', type: 'short', skipped: true };
     }
   } else {
-    const textarea = document.getElementById('examEssay');
-    if (textarea) {
-      const val = textarea.value.trim();
-      if (val) examAnswers[currentExamTaskNum] = { answer: val, type: 'essay' };
+    const ta = document.getElementById('examEssay');
+    if (ta) {
+      const v = ta.value.trim();
+      if (v) examAnswers[currentExamTaskNum] = { answer: v, type: 'essay' };
       else if (!examAnswers[currentExamTaskNum]) examAnswers[currentExamTaskNum] = { answer: '', type: 'essay', skipped: true };
     }
   }
 }
 
-function showExamTask(taskNum) {
+function showExamTask(num) {
   saveCurrentExamAnswer();
-  currentExamTaskNum = taskNum;
-  const task = EXAM_TASKS.find(t => t.id === taskNum);
+  currentExamTaskNum = num;
+  const task = EXAM_TASKS.find(t => t.id === num);
   if (!task) return;
-  currentTask = task;
   const main = document.getElementById('mainContent');
-  const h = Math.floor(examTimeLeft/3600);
-  const m = Math.floor((examTimeLeft%3600)/60);
-  const s = examTimeLeft%60;
-  let html = '<div class="exam-timer">⏱ Осталось: ' + h + ':' + String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0') + '</div>';
-  html += '<div class="exam-layout"><div class="exam-panel"><h3>📋 Задания</h3><div class="task-grid">';
+  const left = Math.max(0, Math.floor((examDeadline - Date.now())/1000));
+  let html = '<div class="exam-bar"><div class="exam-clock">' + ICON.clock + '<span class="t" id="examClockVal">' + fmtTime(left) + '</span></div><div class="meta">Пробник №' + currentExamId + '</div></div>';
+  html += '<div class="exam-layout"><div class="exam-side"><div class="side-box"><h4>Задания</h4><div class="num-grid">';
   for (let i = 1; i <= 26; i++) {
-    let cls = 'task-num-btn';
-    if (i === taskNum) cls += ' current';
-    else if (examAnswers[i]) {
-      if (examAnswers[i].skipped) cls += ' skipped';
-      else cls += (examAnswers[i].type === 'essay' ? ' essay-answered' : ' answered');
+    let c = 'num';
+    if (i === num) c += ' cur';
+    if (examAnswers[i]) {
+      if (examAnswers[i].skipped) c += ' skip';
+      else c += examAnswers[i].type === 'essay' ? ' essay' : ' done';
     }
-    html += '<div class="' + cls + '" onclick="showExamTask(' + i + ')">' + i + '</div>';
+    html += '<button class="' + c + '" onclick="showExamTask(' + i + ')">' + i + '</button>';
   }
-  html += '</div><div class="exam-nav-hint"><kbd>Ctrl+Z</kbd> — назад<br><kbd>Enter</kbd> — ответить</div></div>';
-  html += '<div class="exam-content"><div class="task-card" style="cursor:default"><div class="meta"><span>Пробник №' + currentExamId + ' · Задача ' + taskNum + ' из 26</span></div><div class="question">' + task.q + '</div>';
+  html += '</div><div class="legend"><div class="legend-row"><span class="legend-dot" style="background:var(--success-soft);border:1px solid var(--success)"></span>Краткий ответ</div><div class="legend-row"><span class="legend-dot" style="background:var(--warning-soft);border:1px solid var(--warning)"></span>Развёрнутый ответ</div><div class="legend-row"><span class="legend-dot" style="background:var(--danger-soft);border:1px solid var(--danger)"></span>Пропущено</div></div></div></div>';
+  html += '<div class="exam-main"><div class="task"><div class="task-head"><span class="task-tag">Задание ' + num + ' из 26</span><span class="rev-type">' + (task.type === 'essay' ? 'Развёрнутый ответ' : 'Краткий ответ') + '</span></div>';
+  if (task.image) html += '<img class="task-img" src="' + task.image + '" onerror="this.style.display=\'none\'">';
+  html += '<div class="task-q">' + task.q + '</div>';
   if (task.type === 'short') {
-    const saved = examAnswers[taskNum] ? examAnswers[taskNum].answer : '';
-    html += '<input type="text" class="answer-input" id="examAnswer" placeholder="Введи ответ" value="' + saved.replace(/"/g,'&quot;') + '">';
-    html += '<div class="task-actions"><button class="btn-primary" onclick="submitExamAnswer()">✓ Ответить</button>';
-    if (taskNum > 1) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum-1) + ')">← Назад</button>';
-    if (taskNum < 26) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum+1) + ')">Вперёд →</button>';
-    html += '<button class="btn-danger" onclick="finishExam(\'' + currentExamId + '\')">🏁 Завершить</button></div>';
+    const sv = examAnswers[num] ? examAnswers[num].answer : '';
+    html += '<input class="inp" id="examAnswer" placeholder="Введите ответ" value="' + sv.replace(/"/g,'&quot;') + '">';
+    html += '<div class="task-actions"><button class="btn" onclick="submitExamAnswer()">Ответить</button>';
+    if (num > 1) html += '<button class="btn ghost" onclick="showExamTask(' + (num-1) + ')">Назад</button>';
+    if (num < 26) html += '<button class="btn ghost" onclick="showExamTask(' + (num+1) + ')">Вперёд</button>';
+    html += '<button class="btn danger" onclick="finishExam(\'' + currentExamId + '\')">Завершить пробник</button></div>';
+    html += '<div class="kbd-hint"><kbd>Enter</kbd> — ответить · <kbd>Ctrl</kbd>+<kbd>Z</kbd> — назад</div>';
   } else {
-    const saved = examAnswers[taskNum] ? examAnswers[taskNum].answer : '';
-    html += '<textarea class="essay-input" id="examEssay" placeholder="Напиши решение...">' + saved.replace(/</g,'&lt;') + '</textarea>';
-    html += '<div class="task-actions"><button class="btn-primary" onclick="submitExamEssay()">✓ Ответить</button>';
-    if (taskNum > 1) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum-1) + ')">← Назад</button>';
-    if (taskNum < 26) html += '<button class="btn-secondary" onclick="showExamTask(' + (taskNum+1) + ')">Вперёд →</button>';
-    html += '<button class="btn-danger" onclick="finishExam(\'' + currentExamId + '\')">🏁 Завершить</button></div>';
+    const sv = examAnswers[num] ? examAnswers[num].answer : '';
+    html += '<textarea class="inp" id="examEssay" placeholder="Запишите полное решение...">' + sv.replace(/</g,'&lt;') + '</textarea>';
+    html += '<div class="task-actions"><button class="btn" onclick="submitExamEssay()">Сохранить</button>';
+    if (num > 1) html += '<button class="btn ghost" onclick="showExamTask(' + (num-1) + ')">Назад</button>';
+    if (num < 26) html += '<button class="btn ghost" onclick="showExamTask(' + (num+1) + ')">Вперёд</button>';
+    html += '<button class="btn danger" onclick="finishExam(\'' + currentExamId + '\')">Завершить пробник</button></div>';
   }
   html += '</div></div></div>';
   main.innerHTML = html;
-  setTimeout(() => {
-    const el = document.getElementById(task.type === 'short' ? 'examAnswer' : 'examEssay');
-    if (el) el.focus();
-  }, 50);
+  setTimeout(() => { const el = document.getElementById(task.type === 'short' ? 'examAnswer' : 'examEssay'); if (el) el.focus(); }, 50);
 }
 
 function submitExamAnswer() {
-  const input = document.getElementById('examAnswer');
-  if (!input) return;
-  const answer = input.value.trim();
-  if (!answer) { toast('⚠ Введи ответ!'); return; }
+  const inp = document.getElementById('examAnswer');
+  if (!inp) return;
+  const a = inp.value.trim();
+  if (!a) { toast('Введите ответ', 'err'); return; }
   const task = EXAM_TASKS.find(t => t.id === currentExamTaskNum);
   const norm = s => String(s).toLowerCase().replace(/\s/g,'').replace(',','.');
-  const correct = norm(answer) === norm(task.answer);
-  examAnswers[currentExamTaskNum] = { answer, type: 'short', correct };
-  toast(correct ? '✅ Верно!' : '❌ Неверно. Правильный: ' + task.answer);
+  const ok = norm(a) === norm(task.answer);
+  examAnswers[currentExamTaskNum] = { answer: a, type: 'short', correct: ok };
+  // Ученик НЕ видит правильный ответ
+  toast(ok ? 'Ответ принят' : 'Ответ принят', ok ? 'ok' : undefined);
+  saveExamState();
   if (currentExamTaskNum < 26) showExamTask(currentExamTaskNum + 1);
 }
 
 function submitExamEssay() {
-  const textarea = document.getElementById('examEssay');
-  if (!textarea) return;
-  const essay = textarea.value.trim();
-  if (!essay) { toast('⚠ Напиши решение!'); return; }
-  examAnswers[currentExamTaskNum] = { answer: essay, type: 'essay' };
-  toast('✅ Сохранено!');
+  const ta = document.getElementById('examEssay');
+  if (!ta) return;
+  const v = ta.value.trim();
+  if (!v) { toast('Запишите решение', 'err'); return; }
+  examAnswers[currentExamTaskNum] = { answer: v, type: 'essay' };
+  toast('Сохранено', 'ok');
+  saveExamState();
   if (currentExamTaskNum < 26) showExamTask(currentExamTaskNum + 1);
 }
 
 function finishExam(examId) {
   saveCurrentExamAnswer();
   if (examTimer) clearInterval(examTimer);
+  stopExamSaveLoop();
   examRunning = false; timerRunning = true; lastActivity = Date.now(); updateTimerDisplay();
   const results = [];
-  for (const taskNum in examAnswers) {
+  for (const n in examAnswers) {
     results.push({
-      taskNum: parseInt(taskNum),
-      answer: examAnswers[taskNum].answer,
-      correct: examAnswers[taskNum].correct || null,
-      type: examAnswers[taskNum].type,
-      skipped: examAnswers[taskNum].skipped || false,
-      date: new Date().toLocaleString('ru-RU')
+      taskNum: +n, answer: examAnswers[n].answer,
+      correct: examAnswers[n].correct || null, type: examAnswers[n].type,
+      skipped: examAnswers[n].skipped || false, date: new Date().toLocaleString('ru-RU')
     });
   }
   const all = JSON.parse(localStorage.getItem('exam_results_' + currentUser) || '{}');
   all[examId] = results;
   localStorage.setItem('exam_results_' + currentUser, JSON.stringify(all));
   DB.set('examResults/' + currentUser, all);
-  const completed = JSON.parse(localStorage.getItem('completed_exams_' + currentUser) || '[]');
-  if (!completed.includes(examId)) {
-    completed.push(examId);
-    localStorage.setItem('completed_exams_' + currentUser, JSON.stringify(completed));
-    DB.set('completedExams/' + currentUser, completed);
+  const comp = JSON.parse(localStorage.getItem('completed_exams_' + currentUser) || '[]');
+  if (!comp.includes(examId)) {
+    comp.push(examId);
+    localStorage.setItem('completed_exams_' + currentUser, JSON.stringify(comp));
+    DB.set('completedExams/' + currentUser, comp);
   }
-  toast('🏁 Пробник завершён!');
+  clearExamState();
+  toast('Пробник завершён', 'ok');
   showExamList();
 }
 
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter' && examRunning && document.activeElement && document.activeElement.tagName !== 'BUTTON') {
-    const task = EXAM_TASKS.find(t => t.id === currentExamTaskNum);
-    if (task) { if (task.type === 'short') submitExamAnswer(); else submitExamEssay(); }
-    return;
-  }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && examRunning) {
-    e.preventDefault();
-    if (currentExamTaskNum > 1) showExamTask(currentExamTaskNum - 1);
-    return;
-  }
-  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'chatInput') sendChatMessage();
-  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'adminChatInput') sendAdminChatMessage();
-});
+// Просмотр своих результатов учеником (без правильных ответов)
+function showMyExamResult(examId) {
+  const myResults = JSON.parse(localStorage.getItem('exam_results_' + currentUser) || '{}');
+  const res = myResults[examId] || [];
+  const main = document.getElementById('mainContent');
+  let html = '<button class="back" onclick="showExamList()">' + ICON.back + ' Назад</button>';
+  html += '<div class="page-title">Пробник №' + examId + ' — ваши ответы</div><div class="page-sub">Правильные ответы недоступны. Итоги проверит администратор.</div>';
+  EXAM_TASKS.forEach(task => {
+    const ua = res.find(r => r.taskNum === task.id);
+    let statusHtml, cls;
+    if (!ua || ua.skipped || !ua.answer) { statusHtml = '<span class="st-skip">Пропущено</span>'; }
+    else if (task.type === 'short') { statusHtml = ua.correct ? '<span class="st-ok">Верно</span>' : '<span class="st-no">Неверно</span>'; }
+    else { statusHtml = '<span style="color:var(--warning);font-weight:600">Записано</span>'; }
+    html += '<div class="rev-task"><div class="rev-head"><span class="rev-num">Задание ' + task.id + '</span>' + statusHtml + '</div>';
+    if (task.image) html += '<img class="task-img" src="' + task.image + '" onerror="this.style.display=\'none\'">';
+    html += '<div class="rev-q">' + task.q + '</div>';
+    html += '<div class="rev-ans rev-stud"><b>Ваш ответ:</b> ' + (ua && ua.answer ? ua.answer.replace(/</g,'&lt;') : '—') + '</div></div>';
+  });
+  main.innerHTML = html;
+}
 
+// ==================== СООБЩЕНИЯ ====================
 function updateMessageBadge() {
-  const messages = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
-  const unread = messages.filter(m => !m.read).length;
-  const badge = document.getElementById('msgBadge');
-  if (unread > 0) { badge.textContent = unread; badge.style.display = 'flex'; }
-  else badge.style.display = 'none';
+  const msgs = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  const unread = msgs.filter(m => !m.read).length;
+  const b = document.getElementById('msgBadge');
+  if (unread > 0) { b.textContent = unread; b.style.display = 'flex'; }
+  else b.style.display = 'none';
 }
 
 function renderMessages() {
-  const messages = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  const msgs = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
   const list = document.getElementById('messagesList');
-  if (messages.length === 0) {
-    list.innerHTML = '<p style="text-align:center;color:var(--muted);padding:20px">Сообщений пока нет</p>';
-  } else {
-    list.innerHTML = messages.map(m => {
-      const isAdmin = m.from === 'Админ';
-      return '<div class="chat-message ' + (isAdmin ? 'admin' : 'student') + '"><div class="meta">' + m.from + ' · ' + m.date + '</div><div>' + m.text + '</div></div>';
-    }).join('');
-  }
+  if (!msgs.length) { list.innerHTML = '<div class="empty" style="border:none;background:none">Сообщений пока нет</div>'; return; }
+  list.innerHTML = msgs.map(m => {
+    const mine = m.from === currentUser;
+    return '<div class="msg ' + (mine ? 'me' : 'them') + '"><div class="m-meta">' + m.from + ' · ' + m.date + '</div>' + m.text + '</div>';
+  }).join('');
   list.scrollTop = list.scrollHeight;
 }
 
 function showMessages() {
-  const messages = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
-  messages.forEach(m => m.read = true);
-  localStorage.setItem('messages_' + currentUser, JSON.stringify(messages));
-  DB.set('messages/' + currentUser, messages);
-  updateMessageBadge();
-  renderMessages();
-  document.getElementById('messagesModal').classList.add('show');
+  const msgs = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  msgs.forEach(m => m.read = true);
+  localStorage.setItem('messages_' + currentUser, JSON.stringify(msgs));
+  DB.set('messages/' + currentUser, msgs);
+  updateMessageBadge(); renderMessages(); openModal('messagesModal');
 }
 
 function sendChatMessage() {
-  const text = document.getElementById('chatInput').value.trim();
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim();
   if (!text) return;
   const msg = { from: currentUser, to: 'Админ', text, date: new Date().toLocaleString('ru-RU'), read: false };
-  const userMsgs = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
-  userMsgs.push(msg);
-  localStorage.setItem('messages_' + currentUser, JSON.stringify(userMsgs));
-  DB.set('messages/' + currentUser, userMsgs);
-  const adminMsgs = JSON.parse(localStorage.getItem('messages_Админ') || '[]');
-  adminMsgs.push(msg);
-  localStorage.setItem('messages_Админ', JSON.stringify(adminMsgs));
-  DB.set('messages/Админ', adminMsgs);
-  document.getElementById('chatInput').value = '';
-  renderMessages();
+  const mine = JSON.parse(localStorage.getItem('messages_' + currentUser) || '[]');
+  mine.push(msg);
+  localStorage.setItem('messages_' + currentUser, JSON.stringify(mine));
+  DB.set('messages/' + currentUser, mine);
+  const adm = JSON.parse(localStorage.getItem('messages_Админ') || '[]');
+  adm.push(msg);
+  localStorage.setItem('messages_Админ', JSON.stringify(adm));
+  DB.set('messages/Админ', adm);
+  inp.value = ''; renderMessages();
 }
 
-function closeMessages() { document.getElementById('messagesModal').classList.remove('show'); }
-
+// ==================== АДМИН ====================
 function renderAdminContent() {
   const content = document.getElementById('adminContent');
-  let html = '<h3 style="margin-bottom:16px">👥 Все пользователи</h3>';
+  let html = '';
   for (const username in USERS) {
     if (username === 'Админ') continue;
-    const userData = JSON.parse(localStorage.getItem('physics_' + username) || '{}');
-    const userResults = JSON.parse(localStorage.getItem('results_' + username) || '[]');
-    const examResults = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
-    const timer = userData.timer || 0;
-    const total = userResults.length;
-    const correct = userResults.filter(r => r.correct).length;
-    const accuracy = total ? Math.round(correct/total*100) : 0;
-    const completedExams = Object.keys(examResults).length;
-    html += '<div class="admin-user-card"><h3>👤 ' + username + '</h3><div class="stats"><div class="stat">⏱ <strong>' + Math.floor(timer/60) + ' мин</strong></div><div class="stat">📝 <strong>' + total + '</strong></div><div class="stat">✅ <strong>' + accuracy + '%</strong></div><div class="stat">🏁 <strong>' + completedExams + '</strong></div></div><div class="admin-actions"><button class="btn-primary" onclick="openChat(\'' + username + '\')">💬 Чат</button><button class="btn-secondary" onclick="assignExam(\'' + username + '\')">📝 Выдать пробник</button><button class="btn-secondary" onclick="viewExamResults(\'' + username + '\')">📊 Результаты</button><button class="btn-secondary" onclick="showExamReview(\'' + username + '\')">📋 С ответами</button></div></div>';
+    const ud = JSON.parse(localStorage.getItem('physics_' + username) || '{}');
+    const ur = JSON.parse(localStorage.getItem('results_' + username) || '[]');
+    const er = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
+    const st = JSON.parse(localStorage.getItem('exam_state_' + username) || 'null');
+    const assigned = (JSON.parse(localStorage.getItem('assigned_exams') || '{}')[username]) || [];
+    const total = ur.length, correct = ur.filter(r => r.correct).length;
+    const acc = total ? Math.round(correct/total*100) : 0;
+    const done = Object.keys(er).length;
+    let live = '';
+    if (st && !Object.keys(er).includes(st.examId) && (st.deadline - Date.now())/1000 > 0) {
+      live = ' <span style="color:var(--warning)">· решает пробник №' + st.examId + '</span>';
+    }
+    html += '<div class="u-card"><h4>' + username + live + '</h4>';
+    html += '<div class="u-stats"><span>Время: <b>' + Math.floor((ud.timer||0)/60) + ' мин</b></span><span>Задач: <b>' + total + '</b></span><span>Точность: <b>' + acc + '%</b></span><span>Пробников сдано: <b>' + done + '</b></span><span>Выдано: <b>' + assigned.length + '</b></span></div>';
+    html += '<div class="u-actions"><button class="btn sm" onclick="openChat(\'' + username + '\')">Сообщения</button><button class="btn sm ghost" onclick="openAssign(\'' + username + '\')">Пробники</button><button class="btn sm ghost" onclick="viewExamResults(\'' + username + '\')">Результаты</button><button class="btn sm ghost" onclick="showExamReview(\'' + username + '\')">Ответы (полный доступ)</button></div></div>';
   }
-  content.innerHTML = html;
+  content.innerHTML = html || '<div class="empty">Нет пользователей</div>';
 }
 
-function showAdminPanel() {
-  if (userRole !== 'admin') return;
-  renderAdminContent();
-  document.getElementById('adminModal').classList.add('show');
-}
-
-function closeAdmin() { document.getElementById('adminModal').classList.remove('show'); }
+function showAdminPanel() { if (userRole !== 'admin') return; renderAdminContent(); openModal('adminModal'); }
 
 function openChat(username) {
   currentRecipient = username;
   document.getElementById('chatRecipient').textContent = username;
-  closeAdmin();
+  closeModal('adminModal');
   renderAdminChat(username);
-  document.getElementById('chatModal').classList.add('show');
+  openModal('chatModal');
 }
 
 function renderAdminChat(username) {
-  const userMsgs = JSON.parse(localStorage.getItem('messages_' + username) || '[]');
+  const msgs = JSON.parse(localStorage.getItem('messages_' + username) || '[]');
   const list = document.getElementById('adminChatList');
-  if (userMsgs.length === 0) {
-    list.innerHTML = '<p style="text-align:center;color:var(--muted);padding:20px">Сообщений пока нет</p>';
-  } else {
-    list.innerHTML = userMsgs.map(m => {
-      const isAdmin = m.from === 'Админ';
-      return '<div class="chat-message ' + (isAdmin ? 'admin' : 'student') + '"><div class="meta">' + m.from + ' · ' + m.date + '</div><div>' + m.text + '</div></div>';
-    }).join('');
-  }
+  if (!msgs.length) { list.innerHTML = '<div class="empty" style="border:none;background:none">Сообщений пока нет</div>'; return; }
+  list.innerHTML = msgs.map(m => {
+    const mine = m.from === 'Админ';
+    return '<div class="msg ' + (mine ? 'me' : 'them') + '"><div class="m-meta">' + m.from + ' · ' + m.date + '</div>' + m.text + '</div>';
+  }).join('');
   list.scrollTop = list.scrollHeight;
 }
 
 function sendAdminChatMessage() {
-  const text = document.getElementById('adminChatInput').value.trim();
+  const inp = document.getElementById('adminChatInput');
+  const text = inp.value.trim();
   if (!text || !currentRecipient) return;
   const msg = { from: 'Админ', to: currentRecipient, text, date: new Date().toLocaleString('ru-RU'), read: false };
-  const userMsgs = JSON.parse(localStorage.getItem('messages_' + currentRecipient) || '[]');
-  userMsgs.push(msg);
-  localStorage.setItem('messages_' + currentRecipient, JSON.stringify(userMsgs));
-  DB.set('messages/' + currentRecipient, userMsgs);
-  document.getElementById('adminChatInput').value = '';
-  renderAdminChat(currentRecipient);
-  toast('✅ Отправлено!');
+  const um = JSON.parse(localStorage.getItem('messages_' + currentRecipient) || '[]');
+  um.push(msg);
+  localStorage.setItem('messages_' + currentRecipient, JSON.stringify(um));
+  DB.set('messages/' + currentRecipient, um);
+  inp.value = ''; renderAdminChat(currentRecipient); toast('Отправлено', 'ok');
 }
 
-function closeAdminChat() {
-  document.getElementById('chatModal').classList.remove('show');
-  currentRecipient = null;
+// ===== Выбор пробника кликом =====
+function openAssign(username) {
+  currentRecipient = username;
+  document.getElementById('assignUser').textContent = username;
+  renderAssignList(username);
+  openModal('assignModal');
 }
 
-function assignExam(username) {
-  const examId = prompt('Номер пробника (например: 1):');
-  if (!examId) return;
+function renderAssignList(username) {
+  const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
+  const userExams = assigned[username] || [];
+  const completed = JSON.parse(localStorage.getItem('completed_exams_' + username) || '[]');
+  const st = JSON.parse(localStorage.getItem('exam_state_' + username) || 'null');
+  const list = document.getElementById('pickList');
+  list.innerHTML = AVAILABLE_EXAMS.map(ex => {
+    const isAssigned = userExams.includes(ex.id);
+    const isDone = completed.includes(ex.id);
+    const isLive = st && st.examId === ex.id && (st.deadline - Date.now())/1000 > 0 && !isDone;
+    let pill, action;
+    if (isDone) { pill = '<span class="pill done">Сдан</span>'; action = ''; }
+    else if (isAssigned) { pill = '<span class="pill given">' + (isLive ? 'Решает' : 'Выдан') + '</span>'; action = 'revokeExam(\'' + ex.id + '\',\'' + username + '\')'; }
+    else { pill = '<span class="pill give">Выдать</span>'; action = 'assignExamById(\'' + ex.id + '\',\'' + username + '\')'; }
+    return '<div class="pick"><div class="pick-info"><h5>' + ex.title + '</h5><p>' + ex.desc + '</p></div>' + (action ? '<button class="pick-btn" onclick="' + action + '">' + pill + '</button>' : pill) + '</div>';
+  }).join('');
+}
+
+function assignExamById(examId, username) {
   const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
   if (!assigned[username]) assigned[username] = [];
-  if (assigned[username].includes(examId)) { toast('⚠ Уже выдан!'); return; }
+  if (assigned[username].includes(examId)) return;
   assigned[username].push(examId);
   localStorage.setItem('assigned_exams', JSON.stringify(assigned));
   DB.set('assignedExams/' + username, assigned[username]);
-  toast('✅ Пробник №' + examId + ' выдан ' + username + '!');
+  toast('Пробник №' + examId + ' выдан: ' + username, 'ok');
+  renderAssignList(username);
+}
+
+function revokeExam(examId, username) {
+  const st = JSON.parse(localStorage.getItem('exam_state_' + username) || 'null');
+  const live = st && st.examId === examId && (st.deadline - Date.now())/1000 > 0;
+  if (live && !confirm('Ученик сейчас решает этот пробник. Забрать и прервать решение?')) return;
+  if (!confirm('Забрать пробник №' + examId + ' у ' + username + '?')) return;
+  const assigned = JSON.parse(localStorage.getItem('assigned_exams') || '{}');
+  assigned[username] = (assigned[username] || []).filter(id => id !== examId);
+  localStorage.setItem('assigned_exams', JSON.stringify(assigned));
+  DB.set('assignedExams/' + username, assigned[username]);
+  // чистим состояние, если он был активен
+  if (live) { localStorage.removeItem('exam_state_' + username); DB.set('examStates/' + username, null); }
+  toast('Пробник отозван', 'ok');
+  renderAssignList(username);
 }
 
 function viewExamResults(username) {
-  const examResults = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
+  const er = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
   const content = document.getElementById('adminContent');
-  let html = '<h3 style="margin-bottom:16px">📊 Результаты: ' + username + ' <button class="btn-secondary" onclick="renderAdminContent()" style="float:right">← Назад</button></h3>';
-  if (Object.keys(examResults).length === 0) {
-    html += '<div class="task-card" style="text-align:center;padding:40px"><p style="color:var(--muted)">Пробники не проходили.</p></div>';
-  } else {
-    for (const examId in examResults) {
-      const results = examResults[examId];
-      const shortCorrect = results.filter(r => r.type === 'short' && r.correct).length;
-      const shortTotal = results.filter(r => r.type === 'short').length;
-      const essayCount = results.filter(r => r.type === 'essay').length;
-      const skipped = results.filter(r => r.skipped).length;
-      html += '<div class="admin-user-card"><h3>📝 Пробник №' + examId + '</h3><div class="stats"><div class="stat">Краткие: <strong>' + shortCorrect + '/' + shortTotal + '</strong></div><div class="stat">Развёрнутые: <strong>' + essayCount + '</strong></div><div class="stat">Пропущено: <strong style="color:var(--danger)">' + skipped + '</strong></div></div><div style="max-height:300px;overflow-y:auto;margin-top:12px">';
-      results.forEach(r => {
-        const status = r.type === 'short' ? (r.correct ? '✅' : (r.skipped ? '⚪' : '❌')) : '📝';
-        html += '<div style="padding:10px;background:var(--bg);border-radius:8px;margin-bottom:8px;border-left:3px solid ' + (r.correct ? 'var(--success)' : (r.skipped ? 'var(--border)' : 'var(--danger)')) + '"><strong>Задача ' + r.taskNum + ':</strong> ' + status + '<br><em style="color:var(--muted)">Ответ:</em> ' + (r.answer || '—') + '</div>';
-      });
-      html += '</div></div>';
-    }
+  let html = '<button class="back" onclick="renderAdminContent()">' + ICON.back + ' Назад</button>';
+  if (!Object.keys(er).length) { content.innerHTML = html + '<div class="empty">Пробники не сдавались</div>'; return; }
+  for (const id in er) {
+    const r = er[id];
+    const sc = r.filter(x => x.type === 'short' && x.correct).length;
+    const st = r.filter(x => x.type === 'short').length;
+    const es = r.filter(x => x.type === 'essay').length;
+    const sk = r.filter(x => x.skipped || !x.answer).length;
+    html += '<div class="u-card"><h4>Пробник №' + id + '</h4><div class="u-stats"><span>Краткие: <b>' + sc + '/' + st + '</b></span><span>Развёрнутые: <b>' + es + '</b></span><span>Пропущено: <b>' + sk + '</b></span></div></div>';
   }
   content.innerHTML = html;
 }
 
+// Админ видит ВСЕ ответы, включая пропущенные
 function showExamReview(username) {
-  document.getElementById('examReviewTitle').textContent = '📋 Пробник №1 — задачи с ответами';
+  document.getElementById('examReviewTitle').textContent = 'Пробник — ' + username;
+  const er = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
   const content = document.getElementById('examReviewContent');
-  let html = '<p style="margin-bottom:16px;color:var(--muted);font-size:14px">Пользователь: <strong>' + username + '</strong></p>';
+  let html = '';
   EXAM_TASKS.forEach(task => {
-    html += '<div class="exam-review-task"><div class="task-header"><span class="task-number">Задача №' + task.id + '</span><span class="task-type">' + (task.type === 'essay' ? '📝 Развёрнутый' : '🔢 Краткий') + '</span></div><div class="question" style="line-height:1.7;margin-bottom:12px">' + task.q + '</div><div class="correct-answer-box"><strong>✅ Правильный ответ:</strong> ' + task.answer + '</div>';
-    const examResults = JSON.parse(localStorage.getItem('exam_results_' + username) || '{}');
-    for (const examId in examResults) {
-      const ua = examResults[examId].find(r => r.taskNum === task.id);
-      if (ua) {
-        html += '<div class="student-answer-box"><strong>👤 Ответ ' + username + ':</strong> ' + (ua.answer || '—') + (task.type === 'short' ? ' <span style="color:' + (ua.correct ? 'var(--success)' : 'var(--danger)') + ';font-weight:700">' + (ua.correct ? '✅' : '❌') + '</span>' : '') + '</div>';
-        break;
-      }
-    }
-    html += '</div>';
+    let ua = null;
+    for (const id in er) { const f = er[id].find(r => r.taskNum === task.id); if (f) { ua = f; break; } }
+    html += '<div class="rev-task"><div class="rev-head"><span class="rev-num">Задание ' + task.id + '</span><span class="rev-type">' + (task.type === 'essay' ? 'Развёрнутый' : 'Краткий') + '</span></div>';
+    if (task.image) html += '<img class="task-img" src="' + task.image + '" onerror="this.style.display=\'none\'">';
+    html += '<div class="rev-q">' + task.q + '</div>';
+    html += '<div class="rev-ans rev-right"><b>Правильный ответ:</b> ' + task.answer + '</div>';
+    const answered = ua && ua.answer && !ua.skipped;
+    let mark = '';
+    if (!answered) mark = '<span class="st-skip"> — не решал</span>';
+    else if (task.type === 'short') mark = ua.correct ? '<span class="st-ok"> — верно</span>' : '<span class="st-no"> — неверно</span>';
+    html += '<div class="rev-ans rev-stud"><b>Ответ ученика:</b> ' + (answered ? ua.answer.replace(/</g,'&lt;') : '—') + mark + '</div></div>';
   });
   content.innerHTML = html;
-  document.getElementById('examReviewModal').classList.add('show');
+  openModal('examReviewModal');
 }
 
-function closeExamReview() { document.getElementById('examReviewModal').classList.remove('show'); }
-
+// ==================== TOAST ====================
 let toastTimeout;
-function toast(msg) {
+function toast(msg, kind) {
   const el = document.getElementById('toast');
-  el.textContent = msg; el.classList.add('show');
+  document.getElementById('toastText').textContent = msg;
+  el.className = kind ? kind : '';
+  el.classList.add('show');
   clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => el.classList.remove('show'), 3000);
+  toastTimeout = setTimeout(() => el.classList.remove('show'), 2800);
 }
+
+// ==================== НАСТРОЙКИ ====================
+document.querySelectorAll('.theme-dot').forEach(b => b.onclick = () => applyTheme(b.dataset.t));
+document.querySelectorAll('#fsOpts .chip').forEach(b => b.onclick = () => { userFontSize = +b.dataset.s; applyTextSettings(); saveUserData(); });
+document.querySelectorAll('#lhOpts .chip').forEach(b => b.onclick = () => { userLineHeight = +b.dataset.l; applyTextSettings(); saveUserData(); });
+document.querySelectorAll('#ffOpts .chip').forEach(b => b.onclick = () => { userFontFamily = b.dataset.f; applyTextSettings(); saveUserData(); });
 
 document.getElementById('passwordInput').addEventListener('keydown', e => { if (e.key === 'Enter') tryLogin(); });
+document.getElementById('chatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendChatMessage(); });
+document.getElementById('adminChatInput').addEventListener('keydown', e => { if (e.key === 'Enter') sendAdminChatMessage(); });
+
+// Горячие клавиши пробника
+document.addEventListener('keydown', e => {
+  if (!examRunning) return;
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.tagName !== 'BUTTON') {
+    const task = EXAM_TASKS.find(t => t.id === currentExamTaskNum);
+    if (task) { if (task.type === 'short') submitExamAnswer(); else submitExamEssay(); }
+  }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
+    e.preventDefault();
+    if (currentExamTaskNum > 1) showExamTask(currentExamTaskNum - 1);
+  }
+});
 </script>
 </body>
 </html>
